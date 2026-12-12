@@ -223,9 +223,9 @@ export const CategoriesSection: React.FC<{
           </form>
         )}
 
-        {/* Single-Line Scrollable Tabs: First Notes, Then Visual Canvas */}
+        {/* Category Tabs: First Notes, Then Visual Canvas — Wrap cleanly without swipe */}
         <div
-          className="flex items-center gap-1 border-b pb-2 flex-nowrap overflow-x-auto"
+          className="flex flex-wrap items-center gap-1 border-b pb-2"
           style={{ borderColor: 'var(--gd-border)' }}
         >
           {tabs.map((t) => {

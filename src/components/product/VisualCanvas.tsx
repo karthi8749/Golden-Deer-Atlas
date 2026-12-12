@@ -578,12 +578,12 @@ export const VisualCanvas: React.FC<{
       className={fullscreen ? 'fixed inset-0 z-50 flex flex-col p-2.5 sm:p-4 gap-2.5' : 'space-y-2.5'}
       style={fullscreen ? { backgroundColor: 'var(--gd-bg)' } : undefined}
     >
-      {/* STRICTLY SINGLE-LINE SCROLLABLE TOOLBAR (Never wraps to 2 lines!) */}
+      {/* Clean Multi-Row Wrap on Mobile, 1 Row on Wide Screens — Zero Sideways Swipe */}
       <div
-        className="rounded-2xl px-2.5 py-2 border flex items-center justify-between gap-1.5 flex-nowrap overflow-x-auto text-xs shrink-0"
+        className="rounded-2xl px-2.5 py-2 border flex flex-wrap items-center justify-between gap-1.5 text-xs shrink-0"
         style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
       >
-        <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -726,8 +726,8 @@ export const VisualCanvas: React.FC<{
           </button>
         </div>
 
-        {/* Zoom & Fullscreen — Same Single Row */}
-        <div className="flex items-center gap-1 flex-nowrap shrink-0">
+        {/* Zoom & Fullscreen */}
+        <div className="flex flex-wrap items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.35, Number((z - 0.1).toFixed(2))))}
