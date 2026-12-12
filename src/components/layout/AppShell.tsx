@@ -119,35 +119,18 @@ export const AppShell: React.FC<{
       >
         <div className="flex flex-col min-h-0 flex-1 w-60">
           {/* Large Unique Centered Golden Deer Crest */}
-          <div className="relative px-4 pt-4 pb-3 border-b border-white/10">
-            <button
-              type="button"
-              onClick={() => updateSettings({ sidebarCollapsed: true })}
-              className="absolute top-2.5 right-2.5 p-1.5 rounded-lg text-slate-300 hover:bg-white/10 cursor-pointer"
-              title="Slide sidebar closed"
-            >
-              <PanelLeftClose className="w-4 h-4" />
-            </button>
-
+          <div className="px-4 pt-4 pb-3 border-b border-white/10">
             <button
               type="button"
               onClick={() => handleNavClick('dashboard')}
               className="w-full flex flex-col items-center gap-1.5 cursor-pointer"
               title="Golden Deer Atlas"
             >
-              <div
-                className="w-24 h-24 rounded-full flex items-center justify-center p-2"
-                style={{
-                  backgroundColor: 'rgba(224, 184, 92, 0.08)',
-                  border: '1px solid rgba(224, 184, 92, 0.25)',
-                }}
-              >
-                <img
-                  src="./deer-logo.png"
-                  alt="Golden Deer Atlas"
-                  className="w-20 h-20 object-contain"
-                />
-              </div>
+              <img
+                src="./deer-logo.png"
+                alt="Golden Deer Atlas"
+                className="w-24 h-24 object-contain"
+              />
               <div className="text-center">
                 <div className="text-xs font-bold tracking-[0.18em] uppercase text-amber-300">
                   Golden Deer
