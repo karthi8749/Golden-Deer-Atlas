@@ -1,0 +1,232 @@
+import React, { useMemo, useState } from 'react';
+import { Archive, FolderKanban, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { useWorkspace } from '../../context/WorkspaceContext';
+import { Product } from '../../types/workspace';
+import { formatRelativeTime } from '../../utils/format';
+import { AssetPreview } from '../common/AssetPreview';
+import { ConfirmModal } from '../common/ConfirmModal';
+import { ProductFormModal } from '../product/ProductFormModal';
+
+export const ProductsView: React.FC = () => {
+  const { data, openProduct, updateProduct, deleteProduct, notify } = useWorkspace();
+  const [search, setSearch] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [deleting, setDeleting] = useState<Product | null>(null);
+
+  const list = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return data.products.filter((p) => {
+      if (Boolean(p.archived) !== showArchived) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        p.tags.some((t) => t.toLowerCase().includes(q)) ||
+        p.targetCountries.some((c) => c.toLowerCase().includes(q))
+      );
+    });
+  }, [data.products, search, showArchived]);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base sm:text-lg font-semibold">My Products</h2>
+          <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
+            Every product has its own independent research workspace, categories, visual canvas, and cost calculator.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setEditing(null);
+            setFormOpen(true);
+          }}
+          className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+          style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+        >
+          <Plus className="w-4 h-4" />
+          <span>Add Product</span>
+        </button>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div
+          className="flex items-center gap-2 px-3 py-2 rounded-xl border flex-1 min-w-[200px]"
+          style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+        >
+          <Search className="w-3.5 h-3.5" style={{ color: 'var(--gd-muted)' }} />
+          <input
+            type="text"
+            placeholder="Search products, countries, tags..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="bg-transparent outline-none flex-1"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowArchived((v) => !v)}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-xl border cursor-pointer"
+          style={{
+            backgroundColor: showArchived ? 'var(--gd-gold-soft)' : 'var(--gd-card)',
+            borderColor: showArchived ? 'var(--gd-gold)' : 'var(--gd-border)',
+            color: showArchived ? 'var(--gd-gold-strong)' : 'var(--gd-muted)',
+          }}
+        >
+          <Archive className="w-3.5 h-3.5" />
+          <span>{showArchived ? 'Showing Archived' : 'Show Archived'}</span>
+        </button>
+      </div>
+
+      {/* Product Grid */}
+      {list.length === 0 ? (
+        <div
+          className="rounded-2xl p-8 border border-dashed text-center space-y-2 text-xs"
+          style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+        >
+          <FolderKanban className="w-8 h-8 mx-auto" style={{ color: 'var(--gd-gold-strong)' }} />
+          <div className="text-sm font-semibold">
+            {showArchived ? 'No archived products' : 'No products match your search'}
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {list.map((prod) => {
+            const cover = prod.coverAssetId
+              ? data.assets.find((a) => a.id === prod.coverAssetId)
+              : undefined;
+            const catCount = data.categories.filter((c) => c.productId === prod.id).length;
+            const entryCount = data.entries.filter((e) => e.productId === prod.id).length;
+
+            return (
+              <div
+                key={prod.id}
+                className="rounded-2xl border overflow-hidden flex flex-col justify-between"
+                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+              >
+                <div>
+                  {cover && (
+                    <div
+                      onClick={() => openProduct(prod.id, 'categories')}
+                      className="cursor-pointer border-b"
+                      style={{ borderColor: 'var(--gd-border)' }}
+                    >
+                      <AssetPreview asset={cover} className="w-full h-36 object-cover" />
+                    </div>
+                  )}
+
+                  <div className="p-4 space-y-2.5 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openProduct(prod.id, 'categories')}
+                        className="text-base font-semibold text-left hover:underline cursor-pointer"
+                      >
+                        {prod.name}
+                      </button>
+                      <span
+                        className="px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0"
+                        style={{ backgroundColor: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' }}
+                      >
+                        {prod.status || 'Exploring'}
+                      </span>
+                    </div>
+
+                    {prod.description && (
+                      <p className="line-clamp-2" style={{ color: 'var(--gd-muted)' }}>
+                        {prod.description}
+                      </p>
+                    )}
+
+                    <div style={{ color: 'var(--gd-muted)' }}>
+                      {catCount} categories · {entryCount} entries · Updated {formatRelativeTime(prod.updatedAt)}
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  className="px-4 py-3 border-t flex items-center justify-between gap-2 text-xs"
+                  style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => openProduct(prod.id, 'categories')}
+                    className="font-semibold cursor-pointer"
+                    style={{ color: 'var(--gd-gold-strong)' }}
+                  >
+                    Open Workspace →
+                  </button>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditing(prod);
+                        setFormOpen(true);
+                      }}
+                      className="p-1.5 rounded-lg border cursor-pointer"
+                      style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+                      title="Edit"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateProduct(prod.id, { archived: !prod.archived });
+                        notify(prod.archived ? 'Restored product.' : 'Archived product.', 'info');
+                      }}
+                      className="p-1.5 rounded-lg border cursor-pointer"
+                      style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+                      title={prod.archived ? 'Restore' : 'Archive'}
+                    >
+                      <Archive className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleting(prod)}
+                      className="p-1.5 rounded-lg border cursor-pointer hover:text-red-500"
+                      style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+                      title="Delete"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <ProductFormModal
+        open={formOpen}
+        editingProduct={editing}
+        onClose={() => {
+          setFormOpen(false);
+          setEditing(null);
+        }}
+        onCreated={(p) => openProduct(p.id, 'categories')}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleting)}
+        title={`Delete "${deleting?.name}"?`}
+        message="This removes the product and all categories, notes, links, images, and cost sheets inside it."
+        confirmLabel="Delete Forever"
+        onCancel={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (deleting) await deleteProduct(deleting.id);
+          setDeleting(null);
+          notify('Product deleted.', 'info');
+        }}
+      />
+    </div>
+  );
+};
