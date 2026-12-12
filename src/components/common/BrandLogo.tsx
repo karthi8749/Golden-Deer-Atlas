@@ -18,7 +18,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ compact = false, className
     >
       <img
         src="./main-logo.jpg"
-        alt="Golden Deer"
+        alt="Golden Deer Atlas"
         className={compact ? 'w-8 h-8 object-contain' : 'h-20 w-auto max-w-full object-contain'}
       />
     </div>

@@ -1,6 +1,6 @@
-# Golden Deer — Personal Business Research, Analysis & Intelligence Workspace
+# Golden Deer Atlas — Personal Business Research, Analysis & Intelligence Workspace
 
-Golden Deer is a clean, flexible, user-controlled Business Research & Knowledge Workspace designed for export research (starting with **Cocopeat**, expandable to any future product like Coir Fibre, Spices, Charcoal, Agricultural, or Industrial goods).
+Golden Deer Atlas is a clean, flexible, user-controlled Business Research & Knowledge Workspace designed for export research (starting with **Cocopeat**, expandable to any future product like Coir Fibre, Spices, Charcoal, Agricultural, or Industrial goods).
 
 ## Key Features
 - **Complete User Control:** Zero forced forms, zero auto-created categories, zero fake statistics. Optional suggestions appear as click-to-add chips only.
@@ -30,15 +30,15 @@ Then open the URL printed in your terminal (usually `http://localhost:5173`).
    ```bash
    git init
    git add .
-   git commit -m "Initial Golden Deer workspace"
+   git commit -m "Initial Golden Deer Atlas workspace"
    git branch -M main
-   git remote add origin https://github.com/<YOUR_USERNAME>/golden-deer.git
+   git remote add origin https://github.com/karthi8749/Golden-Deer-Atlas.git
    git push -u origin main
    ```
 2. On GitHub, open your repository **Settings → Pages**:
    - Under **Build and deployment → Source**, choose **GitHub Actions**.
-3. The included `.github/workflows/deploy.yml` workflow will automatically build and publish your app to `https://<YOUR_USERNAME>.github.io/golden-deer/`.
-4. Open that URL on both your **Laptop** and **Mobile** (you can also tap **"Add to Home Screen"** on Android/iOS to install Golden Deer with the white-background Golden Deer app icon!).
+3. The included `.github/workflows/deploy.yml` workflow will automatically build and publish your app to `https://karthi8749.github.io/Golden-Deer-Atlas/`.
+4. Open that URL on both your **Laptop** and **Mobile** (you can also tap **"Add to Home Screen"** on Android/iOS to install Golden Deer Atlas with the white-background Golden Deer logo icon!).
 
 ---
 

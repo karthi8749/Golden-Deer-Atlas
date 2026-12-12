@@ -1280,7 +1280,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     async (jsonText: string) => {
       const parsed = JSON.parse(jsonText) as WorkspaceData;
       if (!parsed || !Array.isArray(parsed.products)) {
-        throw new Error('Invalid Golden Deer backup file.');
+        throw new Error('Invalid Golden Deer Atlas backup file.');
       }
       await saveWorkspaceToDb(parsed);
       setData(parsed);
@@ -1358,7 +1358,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         const pull = await pullFromGitHub(githubConfig, existingMediaSet);
         if (!pull.found || !pull.remoteData) {
-          notify('No Golden Deer sync file found on GitHub yet. Upload from one device first!', 'info');
+          notify('No Golden Deer Atlas sync file found on GitHub yet. Upload from one device first!', 'info');
           return;
         }
 

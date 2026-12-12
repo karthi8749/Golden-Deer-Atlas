@@ -77,7 +77,7 @@ export const DashboardView: React.FC<{
           <div className="flex items-start gap-2.5">
             <Sparkles className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--gd-gold-strong)' }} />
             <div>
-              <div className="font-semibold text-sm">Welcome to Golden Deer</div>
+              <div className="font-semibold text-sm">Welcome to Golden Deer Atlas</div>
               <p style={{ color: 'var(--gd-muted)' }}>
                 Your workspace starts clean with <strong>Cocopeat</strong> and zero fake numbers or forced templates. Click <strong>Cocopeat</strong> below to start adding your own categories &amp; research, or preview with sample export data.
               </p>

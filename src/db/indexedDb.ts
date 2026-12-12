@@ -49,7 +49,7 @@ export function createInitialWorkspaceData(): WorkspaceData {
     },
     settings: {
       theme: 'light',
-      businessName: 'Golden Deer',
+      businessName: 'Golden Deer Atlas',
       ownerNote: 'Personal Export Business Research & Intelligence',
       defaultCurrency: 'USD',
       sidebarCollapsed: false,

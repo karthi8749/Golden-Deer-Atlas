@@ -193,7 +193,7 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
 
       <ConfirmModal
         open={confirmReset}
-        title="Reset Golden Deer Workspace?"
+        title="Reset Golden Deer Atlas Workspace?"
         message="This clears all local notes, categories, links, images, suppliers, and financial sheets on this device, restoring a fresh Cocopeat workspace."
         confirmLabel="Reset Workspace"
         onCancel={() => setConfirmReset(false)}

@@ -1,4 +1,4 @@
-name: Deploy Golden Deer to GitHub Pages
+name: Deploy Golden Deer Atlas to GitHub Pages
 
 on:
   push:

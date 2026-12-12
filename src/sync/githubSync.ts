@@ -279,8 +279,8 @@ export async function pushToGitHub(
       await ghRequest(config, `/contents/README.md`, {
         method: 'PUT',
         body: JSON.stringify({
-          message: 'Initialize Golden Deer research sync repository',
-          content: utf8ToBase64('# Golden Deer Research Vault\nSynced automatically by Golden Deer.\n'),
+          message: 'Initialize Golden Deer Atlas research sync repository',
+          content: utf8ToBase64('# Golden Deer Atlas Research Vault\nSynced automatically by Golden Deer Atlas.\n'),
           branch,
         }),
       });
@@ -380,11 +380,11 @@ export async function pushToGitHub(
     }),
   });
 
-  const deviceLabel = config.deviceName?.trim() || 'Golden Deer Web';
+  const deviceLabel = config.deviceName?.trim() || 'Golden Deer Atlas Web';
   const commit = await ghRequest<{ sha: string }>(config, `/git/commits`, {
     method: 'POST',
     body: JSON.stringify({
-      message: `Golden Deer sync from ${deviceLabel} (${new Date().toLocaleString()})`,
+      message: `Golden Deer Atlas sync from ${deviceLabel} (${new Date().toLocaleString()})`,
       tree: tree.sha,
       parents: headCommitSha ? [headCommitSha] : [],
     }),

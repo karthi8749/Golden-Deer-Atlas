@@ -1,6 +1,6 @@
 {
-  "name": "Golden Deer — Business Research Workspace",
-  "short_name": "Golden Deer",
+  "name": "Golden Deer Atlas — Business Research Workspace",
+  "short_name": "Golden Deer Atlas",
   "description": "Personal Business Research, Analysis & Intelligence Workspace with GitHub cross-device sync.",
   "start_url": "./",
   "display": "standalone",

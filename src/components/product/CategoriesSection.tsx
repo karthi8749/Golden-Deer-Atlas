@@ -600,7 +600,7 @@ export const CategoriesSection: React.FC<{
         >
           <div className="text-sm font-semibold">No categories created yet for {product.name}</div>
           <p className="text-xs max-w-md mx-auto" style={{ color: 'var(--gd-muted)' }}>
-            Golden Deer never forces default templates. Click <strong>+ New Category</strong> above to create your own structure, or pick an optional suggestion chip.
+            Golden Deer Atlas never forces default templates. Click <strong>+ New Category</strong> above to create your own structure, or pick an optional suggestion chip.
           </p>
         </div>
       ) : (

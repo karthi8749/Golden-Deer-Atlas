@@ -128,10 +128,15 @@ export const AppShell: React.FC<{
               type="button"
               onClick={() => handleNavClick('dashboard')}
               className="w-full cursor-pointer text-left"
-              title="Golden Deer Dashboard"
+              title="Golden Deer Atlas Dashboard"
             >
               <BrandLogo compact={collapsed} />
             </button>
+            {!collapsed && (
+              <div className="text-center text-[11px] font-semibold tracking-wider uppercase text-amber-300/90">
+                Golden Deer Atlas
+              </div>
+            )}
           </div>
 
           {/* Nav Links */}
