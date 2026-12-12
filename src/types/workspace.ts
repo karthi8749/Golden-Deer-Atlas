@@ -151,6 +151,18 @@ export interface CanvasStroke {
   updatedAt: string;
 }
 
+export interface CanvasArrow {
+  id: string;
+  productId: string;
+  categoryId?: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  color: string;
+  updatedAt: string;
+}
+
 export interface SavedResource {
   id: string;
   title: string;
@@ -311,6 +323,7 @@ export interface WorkspaceData {
   canvasNodes: CanvasNode[];
   canvasEdges: CanvasEdge[];
   canvasStrokes: CanvasStroke[];
+  canvasArrows?: CanvasArrow[];
   resources: SavedResource[];
   assets: MediaAsset[];
   contacts: TradeContact[];

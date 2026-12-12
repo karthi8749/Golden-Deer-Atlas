@@ -18,7 +18,7 @@ export function createInitialWorkspaceData(): WorkspaceData {
       {
         id: 'prod_cocopeat_init',
         name: 'Cocopeat',
-        description: 'Initial export product workspace — add your own categories, notes, links, and photos here.',
+        description: '',
         tags: ['Coir', 'Export'],
         targetCountries: [],
         researchStartDate: now.slice(0, 10),
@@ -36,6 +36,7 @@ export function createInitialWorkspaceData(): WorkspaceData {
     canvasNodes: [],
     canvasEdges: [],
     canvasStrokes: [],
+    canvasArrows: [],
     resources: [],
     assets: [],
     contacts: [],
@@ -89,6 +90,7 @@ export async function loadWorkspaceFromDb(): Promise<WorkspaceData> {
           resolve({
             ...loaded,
             canvasStrokes: loaded.canvasStrokes || [],
+            canvasArrows: loaded.canvasArrows || [],
           });
         } else {
           const initial = createInitialWorkspaceData();

@@ -145,6 +145,7 @@ export function mergeWorkspaceData(local: WorkspaceData, remote: WorkspaceData):
     canvasNodes: mergeList(local.canvasNodes, remote.canvasNodes),
     canvasEdges: mergeList(local.canvasEdges, remote.canvasEdges),
     canvasStrokes: mergeList(local.canvasStrokes || [], remote.canvasStrokes || []),
+    canvasArrows: mergeList(local.canvasArrows || [], remote.canvasArrows || []),
     resources: mergeList(local.resources, remote.resources),
     assets: mergeList(local.assets, remote.assets),
     contacts: mergeList(local.contacts, remote.contacts),

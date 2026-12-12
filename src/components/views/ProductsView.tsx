@@ -31,13 +31,8 @@ export const ProductsView: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base sm:text-lg font-semibold">My Products</h2>
-          <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-            Every product has its own independent research workspace, categories, visual canvas, and cost calculator.
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base sm:text-lg font-semibold">My Products</h2>
 
         <button
           type="button"
@@ -45,7 +40,7 @@ export const ProductsView: React.FC = () => {
             setEditing(null);
             setFormOpen(true);
           }}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+          className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
         >
           <Plus className="w-4 h-4" />

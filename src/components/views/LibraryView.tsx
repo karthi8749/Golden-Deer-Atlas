@@ -54,26 +54,21 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base sm:text-lg font-semibold">
-            {scopedProductId ? 'All Notes & Entries' : 'Research Library'}
-          </h2>
-          <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-            Search across every research box, custom field, finding &amp; decision — or compare any two entries.
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base sm:text-lg font-semibold">
+          {scopedProductId ? 'Notes' : 'Research Library'}
+        </h2>
 
-        <div className="flex flex-wrap gap-2 text-xs">
+        <div className="flex items-center gap-2 text-xs shrink-0">
           {pairEntries && (
             <button
               type="button"
               onClick={() => setPairDiffOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl border font-semibold cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl border font-semibold cursor-pointer whitespace-nowrap"
               style={{ borderColor: 'var(--gd-gold)', backgroundColor: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' }}
             >
               <ArrowLeftRight className="w-3.5 h-3.5" />
-              <span>Compare Selected (2)</span>
+              <span>Compare (2)</span>
             </button>
           )}
           <button
@@ -82,11 +77,11 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
               setEditingEntry(null);
               setEditorOpen(true);
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold cursor-pointer whitespace-nowrap"
             style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>New Entry</span>
+            <span>Add Note</span>
           </button>
         </div>
       </div>

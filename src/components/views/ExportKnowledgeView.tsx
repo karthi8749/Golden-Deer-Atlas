@@ -97,21 +97,16 @@ export const ExportKnowledgeView: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base sm:text-lg font-semibold">Export Knowledge</h2>
-          <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-            Your personal reference hub for IEC, RCMC, HS Codes, Incoterms, documentation, and payment terms.
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base sm:text-lg font-semibold">Export Knowledge</h2>
         <button
           type="button"
           onClick={() => openEditor()}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Add Reference Note</span>
+          <span>Add Note</span>
         </button>
       </div>
 

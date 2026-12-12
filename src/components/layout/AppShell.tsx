@@ -87,11 +87,6 @@ export const AppShell: React.FC<{
       ? data.products.find((p) => p.id === route.productId)
       : undefined;
 
-  const currentCategory =
-    currentProduct && route.categoryId
-      ? data.categories.find((c) => c.id === route.categoryId)
-      : undefined;
-
   const activeNavId: NavSection =
     route.section === 'product-workspace' ? 'products' : route.section;
 
@@ -123,21 +118,21 @@ export const AppShell: React.FC<{
         }}
       >
         <div className="flex flex-col min-h-0 flex-1 w-56">
-          {/* Brand Logo Header — Compact so all 11 items fit cleanly */}
-          <div className="px-3 py-2.5 border-b border-white/10 flex items-center justify-between gap-2">
+          {/* Brand Logo Header — Prominent golden deer emblem */}
+          <div className="px-3 py-3 border-b border-white/10 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => handleNavClick('dashboard')}
-              className="flex items-center gap-2.5 min-w-0 cursor-pointer text-left"
-              title="Golden Deer Atlas Dashboard"
+              className="flex items-center gap-3 min-w-0 cursor-pointer text-left"
+              title="Golden Deer Atlas"
             >
               <img
                 src="./deer-logo.png"
                 alt="Golden Deer Atlas"
-                className="w-10 h-10 object-contain shrink-0"
+                className="w-12 h-12 object-contain shrink-0"
               />
               <div className="min-w-0">
-                <div className="text-[11px] font-bold tracking-wider uppercase text-amber-300 leading-tight">
+                <div className="text-xs font-bold tracking-wider uppercase text-amber-300 leading-tight">
                   Golden Deer
                 </div>
                 <div className="text-[10px] tracking-widest uppercase text-slate-400">
@@ -213,8 +208,8 @@ export const AppShell: React.FC<{
             borderColor: 'var(--gd-border)',
           }}
         >
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
-            {/* Left: Desktop Slide-in Sidebar Toggle + Mobile Logo + Breadcrumb */}
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+            {/* Left: Desktop Slide-in Sidebar Toggle + Large Mobile Logo + Product Name Only */}
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
@@ -243,43 +238,22 @@ export const AppShell: React.FC<{
 
               <div className="min-w-0">
                 {currentProduct ? (
-                  <div className="flex items-center gap-1.5 text-xs sm:text-sm min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => handleNavClick('dashboard')}
-                      className="hidden sm:inline hover:underline cursor-pointer"
-                      style={{ color: 'var(--gd-muted)' }}
-                    >
-                      Dashboard
-                    </button>
-                    <span className="hidden sm:inline" style={{ color: 'var(--gd-muted)' }}>
-                      /
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        navigate({
-                          section: 'product-workspace',
-                          productId: currentProduct.id,
-                          productTab: 'categories',
-                          categoryId: undefined,
-                        })
-                      }
-                      className="font-semibold truncate cursor-pointer hover:underline"
-                    >
-                      {currentProduct.name}
-                    </button>
-                    {currentCategory && (
-                      <>
-                        <span style={{ color: 'var(--gd-muted)' }}>/</span>
-                        <span className="font-medium truncate" style={{ color: 'var(--gd-gold-strong)' }}>
-                          {currentCategory.name}
-                        </span>
-                      </>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate({
+                        section: 'product-workspace',
+                        productId: currentProduct.id,
+                        productTab: 'categories',
+                        categoryId: undefined,
+                      })
+                    }
+                    className="text-base sm:text-lg font-semibold truncate cursor-pointer hover:underline block"
+                  >
+                    {currentProduct.name}
+                  </button>
                 ) : (
-                  <h1 className="text-sm sm:text-base font-semibold truncate">{pageTitle}</h1>
+                  <h1 className="text-base sm:text-lg font-semibold truncate">{pageTitle}</h1>
                 )}
               </div>
             </div>

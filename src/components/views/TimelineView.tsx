@@ -32,12 +32,7 @@ export const TimelineView: React.FC<{
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-base sm:text-lg font-semibold">Research Timeline</h2>
-        <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-          See chronologically how your product understanding evolved and compare old vs new discoveries.
-        </p>
-      </div>
+      <h2 className="text-base sm:text-lg font-semibold">Research Timeline</h2>
 
       <div className="flex flex-wrap gap-2 text-xs">
         <div

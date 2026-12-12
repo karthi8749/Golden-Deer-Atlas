@@ -343,6 +343,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
       { id: 'demo_ce_4', productId: prodCoco, categoryId: catSpec, fromNodeId: 'demo_cn_5', toNodeId: 'demo_cn_4', label: 'check first', style: 'dashed', updatedAt: daysAgo(0) },
     ],
     canvasStrokes: [],
+    canvasArrows: [],
     resources: [
       {
         id: resCoirBoard,

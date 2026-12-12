@@ -42,7 +42,7 @@ const STATE_LABELS: Record<CategoryCompletionState, { label: string; bg: string;
   completed: { label: 'Completed', bg: 'rgba(21,128,61,0.14)', color: 'var(--gd-success)' },
 };
 
-type CategoryInnerTab = 'canvas' | 'notes' | 'media' | 'timeline';
+type CategoryInnerTab = 'notes' | 'canvas' | 'media' | 'timeline';
 
 export const CategoriesSection: React.FC<{
   product: Product;
@@ -59,7 +59,7 @@ export const CategoriesSection: React.FC<{
     notify,
   } = useWorkspace();
 
-  const [catTab, setCatTab] = useState<CategoryInnerTab>('canvas');
+  const [catTab, setCatTab] = useState<CategoryInnerTab>('notes');
   const [showNewCat, setShowNewCat] = useState(false);
   const [newCatName, setNewCatName] = useState('');
   const [newCatDesc, setNewCatDesc] = useState('');
@@ -97,78 +97,85 @@ export const CategoriesSection: React.FC<{
     setShowNewCat(false);
   };
 
-  // --- INSIDE A CATEGORY: Visual Canvas (Main!) · Notes · Links & Files · Timeline ---
+  // --- INSIDE A CATEGORY: Full Path Below Header + Notes (1st) -> Visual Canvas (2nd) -> Links & Files -> Timeline ---
   if (selectedCategory) {
     const catEntries = data.entries.filter(
       (e) => e.productId === product.id && e.categoryId === selectedCategory.id,
     );
 
     const tabs: Array<{ id: CategoryInnerTab; label: string }> = [
-      { id: 'canvas', label: 'Visual Canvas' },
       { id: 'notes', label: `Notes (${catEntries.length})` },
+      { id: 'canvas', label: 'Visual Canvas' },
       { id: 'media', label: 'Links & Files' },
       { id: 'timeline', label: 'Timeline' },
     ];
 
     return (
       <div className="space-y-4">
-        {/* Clean Minimal Category Bar (NO bulky container box) */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-0.5 min-w-0">
+        {/* Full Untruncated Path & Category Title on Separate Clean Line Below Header */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <button
               type="button"
               onClick={() => onSelectCategory(undefined)}
-              className="flex items-center gap-1.5 text-xs font-medium cursor-pointer hover:underline"
+              className="flex items-center gap-1 font-medium cursor-pointer hover:underline"
               style={{ color: 'var(--gd-muted)' }}
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>All Categories in {product.name}</span>
+              <span>{product.name}</span>
             </button>
-            <h2 className="text-lg sm:text-xl font-semibold truncate">{selectedCategory.name}</h2>
+            <span style={{ color: 'var(--gd-muted)' }}>/</span>
+            <span className="font-semibold" style={{ color: 'var(--gd-gold-strong)' }}>
+              {selectedCategory.name}
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs">
-            <select
-              value={selectedCategory.completionState}
-              onChange={(e) =>
-                updateCategory(selectedCategory.id, {
-                  completionState: e.target.value as CategoryCompletionState,
-                })
-              }
-              className="px-2.5 py-1.5 rounded-xl border bg-transparent font-medium cursor-pointer"
-              style={{ borderColor: 'var(--gd-border)' }}
-            >
-              <option value="not_started">Not Started</option>
-              <option value="in_progress">In Progress</option>
-              <option value="completed">Completed</option>
-            </select>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingCat(selectedCategory);
-                setNewCatName(selectedCategory.name);
-                setNewCatDesc(selectedCategory.description);
-                setShowNewCat(true);
-              }}
-              className="p-2 rounded-xl border cursor-pointer"
-              style={{ borderColor: 'var(--gd-border)' }}
-              title="Edit Category"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setDeletingCat(selectedCategory)}
-              className="p-2 rounded-xl border cursor-pointer hover:text-red-500"
-              style={{ borderColor: 'var(--gd-border)' }}
-              title="Delete Category"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg sm:text-xl font-semibold break-words">{selectedCategory.name}</h2>
+
+            <div className="flex items-center gap-1.5 text-xs shrink-0">
+              <select
+                value={selectedCategory.completionState}
+                onChange={(e) =>
+                  updateCategory(selectedCategory.id, {
+                    completionState: e.target.value as CategoryCompletionState,
+                  })
+                }
+                className="px-2.5 py-1.5 rounded-xl border bg-transparent font-medium cursor-pointer"
+                style={{ borderColor: 'var(--gd-border)' }}
+              >
+                <option value="not_started">Not Started</option>
+                <option value="in_progress">In Progress</option>
+                <option value="completed">Completed</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingCat(selectedCategory);
+                  setNewCatName(selectedCategory.name);
+                  setNewCatDesc(selectedCategory.description);
+                  setShowNewCat(true);
+                }}
+                className="p-2 rounded-xl border cursor-pointer"
+                style={{ borderColor: 'var(--gd-border)' }}
+                title="Edit Category"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeletingCat(selectedCategory)}
+                className="p-2 rounded-xl border cursor-pointer hover:text-red-500"
+                style={{ borderColor: 'var(--gd-border)' }}
+                title="Delete Category"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Inline Edit Category Form if open */}
+        {/* Inline Edit Category Form */}
         {showNewCat && editingCat && (
           <form
             onSubmit={handleCreateCategory}
@@ -186,7 +193,7 @@ export const CategoriesSection: React.FC<{
               />
               <input
                 type="text"
-                placeholder="Short description (optional)"
+                placeholder="Description (optional)"
                 value={newCatDesc}
                 onChange={(e) => setNewCatDesc(e.target.value)}
                 className="px-3 py-2 rounded-xl border bg-transparent"
@@ -216,9 +223,9 @@ export const CategoriesSection: React.FC<{
           </form>
         )}
 
-        {/* Minimal Sub-Tabs Directly Inside Category */}
+        {/* Single-Line Scrollable Tabs: First Notes, Then Visual Canvas */}
         <div
-          className="flex items-center gap-1.5 border-b pb-2 overflow-x-auto"
+          className="flex items-center gap-1 border-b pb-2 flex-nowrap overflow-x-auto"
           style={{ borderColor: 'var(--gd-border)' }}
         >
           {tabs.map((t) => {
@@ -228,7 +235,7 @@ export const CategoriesSection: React.FC<{
                 key={t.id}
                 type="button"
                 onClick={() => setCatTab(t.id)}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap cursor-pointer transition-colors"
+                className="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 style={{
                   backgroundColor: active ? '#C89B3C' : 'transparent',
                   color: active ? '#0F1D36' : 'var(--gd-muted)',
@@ -241,25 +248,18 @@ export const CategoriesSection: React.FC<{
           })}
         </div>
 
-        {/* 1. VISUAL CANVAS (MAIN!) */}
-        {catTab === 'canvas' && (
-          <VisualCanvas product={product} categoryId={selectedCategory.id} />
-        )}
-
-        {/* 2. NOTES & CUSTOM FIELDS */}
+        {/* 1. NOTES (FIRST!) */}
         {catTab === 'notes' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-                Structured notes, custom fields, and decision rationale for {selectedCategory.name}.
-              </p>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">Notes</h3>
               <button
                 type="button"
                 onClick={() => {
                   setEditingEntry(null);
                   setBoxEditorOpen(true);
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
                 style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -269,13 +269,10 @@ export const CategoriesSection: React.FC<{
 
             {catEntries.length === 0 ? (
               <div
-                className="rounded-2xl p-8 border border-dashed text-center space-y-2 text-xs"
+                className="rounded-2xl p-8 border border-dashed text-center text-xs"
                 style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
               >
-                <div className="text-sm font-semibold">No notes in "{selectedCategory.name}" yet</div>
-                <p style={{ color: 'var(--gd-muted)' }}>
-                  Add a note with custom fields or switch to Visual Canvas to sketch &amp; drop cards directly.
-                </p>
+                <div className="text-sm font-semibold">No notes yet</div>
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -387,11 +384,11 @@ export const CategoriesSection: React.FC<{
                         <button
                           type="button"
                           onClick={() => setDiffEntry(entry)}
-                          className="flex items-center gap-1 font-semibold cursor-pointer"
+                          className="flex items-center gap-1 font-semibold cursor-pointer whitespace-nowrap"
                           style={{ color: 'var(--gd-gold-strong)' }}
                         >
                           <ArrowLeftRight className="w-3.5 h-3.5" />
-                          <span>Compare Old vs New</span>
+                          <span>Compare</span>
                         </button>
                       </div>
                     </div>
@@ -400,6 +397,11 @@ export const CategoriesSection: React.FC<{
               </div>
             )}
           </div>
+        )}
+
+        {/* 2. VISUAL CANVAS */}
+        {catTab === 'canvas' && (
+          <VisualCanvas product={product} categoryId={selectedCategory.id} />
         )}
 
         {/* 3. LINKS & FILES */}
@@ -458,13 +460,8 @@ export const CategoriesSection: React.FC<{
   // --- CATEGORY LIST VIEW INSIDE PRODUCT ---
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base sm:text-lg font-semibold">Categories</h2>
-          <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-            Select a category to open its Visual Canvas, Notes, Links &amp; Timeline.
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base sm:text-lg font-semibold">Categories</h2>
 
         <button
           type="button"
@@ -474,7 +471,7 @@ export const CategoriesSection: React.FC<{
             setNewCatDesc('');
             setShowNewCat(true);
           }}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
         >
           <FolderPlus className="w-4 h-4" />
@@ -488,13 +485,12 @@ export const CategoriesSection: React.FC<{
           className="rounded-2xl p-4 border space-y-3 text-xs"
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-gold)' }}
         >
-          <div className="font-semibold text-sm">Add Category to {product.name}</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               type="text"
               required
               autoFocus
-              placeholder="Category name (e.g. Supplier Research, Specs...)"
+              placeholder="Category name"
               value={newCatName}
               onChange={(e) => setNewCatName(e.target.value)}
               className="px-3 py-2 rounded-xl border bg-transparent"
@@ -502,7 +498,7 @@ export const CategoriesSection: React.FC<{
             />
             <input
               type="text"
-              placeholder="Short description (optional)"
+              placeholder="Description (optional)"
               value={newCatDesc}
               onChange={(e) => setNewCatDesc(e.target.value)}
               className="px-3 py-2 rounded-xl border bg-transparent"
@@ -534,7 +530,7 @@ export const CategoriesSection: React.FC<{
           className="rounded-xl p-2.5 border flex flex-wrap items-center gap-1.5 text-xs"
           style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
         >
-          <span style={{ color: 'var(--gd-muted)' }}>Optional ideas:</span>
+          <span style={{ color: 'var(--gd-muted)' }}>Suggestions:</span>
           {SUGGESTED_CATEGORIES.filter(
             (s) => !categories.some((c) => c.name.toLowerCase() === s.toLowerCase()),
           ).map((sug) => (
@@ -545,7 +541,7 @@ export const CategoriesSection: React.FC<{
                 const created = addCategory(product.id, sug);
                 notify(`Added "${created.name}".`, 'success');
               }}
-              className="px-2.5 py-1 rounded-full border cursor-pointer hover:opacity-85"
+              className="px-2.5 py-1 rounded-full border cursor-pointer hover:opacity-85 whitespace-nowrap"
               style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
             >
               + {sug}
@@ -556,13 +552,10 @@ export const CategoriesSection: React.FC<{
 
       {categories.length === 0 ? (
         <div
-          className="rounded-2xl p-8 border border-dashed text-center space-y-2"
+          className="rounded-2xl p-8 border border-dashed text-center text-xs"
           style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
         >
-          <div className="text-sm font-semibold">No categories yet in {product.name}</div>
-          <p className="text-xs max-w-md mx-auto" style={{ color: 'var(--gd-muted)' }}>
-            Golden Deer Atlas never forces templates. Click <strong>+ New Category</strong> above or pick an optional suggestion.
-          </p>
+          <div className="text-sm font-semibold">No categories yet</div>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -608,7 +601,7 @@ export const CategoriesSection: React.FC<{
                   style={{ borderColor: 'var(--gd-border)', color: 'var(--gd-muted)' }}
                 >
                   <span>
-                    {nodeCount} canvas cards · {entryCount} notes
+                    {entryCount} notes · {nodeCount} canvas
                   </span>
                   <span className="font-semibold" style={{ color: 'var(--gd-gold-strong)' }}>
                     Open →

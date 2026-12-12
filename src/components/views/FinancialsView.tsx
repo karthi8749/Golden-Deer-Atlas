@@ -9,12 +9,7 @@ export const FinancialsView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-base sm:text-lg font-semibold">Financial Analysis &amp; Cost Scenarios</h2>
-        <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-          Compare margins across products and build flexible FOB / CIF cost sheets.
-        </p>
-      </div>
+      <h2 className="text-base sm:text-lg font-semibold">Financial Analysis</h2>
 
       {/* Cross-Product Comparison Table */}
       {data.financialScenarios.length > 0 && (

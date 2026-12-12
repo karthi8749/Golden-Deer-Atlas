@@ -93,16 +93,11 @@ export const VisualLibraryView: React.FC<{
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base sm:text-lg font-semibold">Visual Library (Images &amp; Documents)</h2>
-          <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-            Upload product photos, sample checks, screenshots (Ctrl+V), PDFs, and Excel quotes — synced across Laptop &amp; Mobile.
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base sm:text-lg font-semibold">Images &amp; Documents</h2>
 
         <label
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
         >
           <Upload className="w-3.5 h-3.5" />

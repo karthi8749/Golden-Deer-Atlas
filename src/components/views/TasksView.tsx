@@ -40,12 +40,7 @@ export const TasksView: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base sm:text-lg font-semibold">Tasks &amp; Roadmap</h2>
-          <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-            Keep next actions clear across products — pending tasks appear on your Dashboard.
-          </p>
-        </div>
+        <h2 className="text-base sm:text-lg font-semibold">Tasks &amp; Roadmap</h2>
 
         <div className="flex items-center gap-2 text-xs">
           <select

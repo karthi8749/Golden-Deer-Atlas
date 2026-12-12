@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  CanvasArrow,
   CanvasEdge,
   CanvasNode,
   CanvasStroke,
@@ -190,6 +191,8 @@ interface WorkspaceContextValue {
   addCanvasStroke: (stroke: Omit<CanvasStroke, 'id' | 'updatedAt'>) => CanvasStroke;
   deleteCanvasStroke: (id: string) => void;
   clearCanvasStrokes: (productId: string, categoryId?: string) => void;
+  addCanvasArrow: (arrow: Omit<CanvasArrow, 'id' | 'updatedAt'>) => CanvasArrow;
+  deleteCanvasArrow: (id: string) => void;
 
   // Saved Resources
   addResource: (input: {
@@ -629,6 +632,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         prev.canvasNodes.filter((n) => n.productId === id).forEach((n) => (dels[n.id] = now));
         prev.canvasEdges.filter((e) => e.productId === id).forEach((e) => (dels[e.id] = now));
         (prev.canvasStrokes || []).filter((s) => s.productId === id).forEach((s) => (dels[s.id] = now));
+        (prev.canvasArrows || []).filter((a) => a.productId === id).forEach((a) => (dels[a.id] = now));
         prev.resources.filter((r) => r.productId === id).forEach((r) => (dels[r.id] = now));
         prev.assets.filter((a) => a.productId === id).forEach((a) => (dels[a.id] = now));
         prev.contacts.filter((c) => c.productId === id).forEach((c) => (dels[c.id] = now));
@@ -645,6 +649,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           canvasNodes: prev.canvasNodes.filter((n) => n.productId !== id),
           canvasEdges: prev.canvasEdges.filter((e) => e.productId !== id),
           canvasStrokes: (prev.canvasStrokes || []).filter((s) => s.productId !== id),
+          canvasArrows: (prev.canvasArrows || []).filter((a) => a.productId !== id),
           resources: prev.resources.filter((r) => r.productId !== id),
           assets: prev.assets.filter((a) => a.productId !== id),
           contacts: prev.contacts.filter((c) => c.productId !== id),
@@ -1030,6 +1035,31 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           canvasStrokes: remaining,
         };
       });
+    },
+    [commitData],
+  );
+
+  const addCanvasArrow = useCallback(
+    (arrow: Omit<CanvasArrow, 'id' | 'updatedAt'>): CanvasArrow => {
+      const now = nowIso();
+      const created: CanvasArrow = { ...arrow, id: createId('ca'), updatedAt: now };
+      commitData((prev) => ({
+        ...prev,
+        canvasArrows: [...(prev.canvasArrows || []), created],
+      }));
+      return created;
+    },
+    [commitData],
+  );
+
+  const deleteCanvasArrow = useCallback(
+    (id: string) => {
+      const now = nowIso();
+      commitData((prev) => ({
+        ...prev,
+        deletedIds: { ...prev.deletedIds, [id]: now },
+        canvasArrows: (prev.canvasArrows || []).filter((a) => a.id !== id),
+      }));
     },
     [commitData],
   );
@@ -1477,6 +1507,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       addCanvasStroke,
       deleteCanvasStroke,
       clearCanvasStrokes,
+      addCanvasArrow,
+      deleteCanvasArrow,
       addResource,
       updateResource,
       deleteResource,
@@ -1542,6 +1574,8 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       addCanvasStroke,
       deleteCanvasStroke,
       clearCanvasStrokes,
+      addCanvasArrow,
+      deleteCanvasArrow,
       addResource,
       updateResource,
       deleteResource,

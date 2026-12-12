@@ -40,12 +40,7 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
 
   return (
     <div className="space-y-5 max-w-4xl">
-      <div>
-        <h2 className="text-base sm:text-lg font-semibold">Settings &amp; Workspace Management</h2>
-        <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-          Theme, GitHub sync across Laptop &amp; Mobile, backups, and optional sample showcase.
-        </p>
-      </div>
+      <h2 className="text-base sm:text-lg font-semibold">Settings</h2>
 
       {/* Brand Identity Card */}
       <div

@@ -65,12 +65,7 @@ export const DashboardView: React.FC<{
         >
           <div className="flex items-start gap-2.5">
             <Sparkles className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--gd-gold-strong)' }} />
-            <div>
-              <div className="font-semibold text-sm">Welcome to Golden Deer Atlas</div>
-              <p style={{ color: 'var(--gd-muted)' }}>
-                Click <strong>Cocopeat</strong> below to create categories and open your Visual Canvas, or preview with sample export data.
-              </p>
-            </div>
+            <div className="font-semibold text-sm">Golden Deer Atlas</div>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {onOpenGuide && (
@@ -161,17 +156,12 @@ export const DashboardView: React.FC<{
       {/* Main Two-Column Minimal Layout: My Products + Recent Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-8 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold">My Products</h2>
-              <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-                Click a product to open its categories, Visual Canvas, and notes.
-              </p>
-            </div>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">My Products</h2>
             <button
               type="button"
               onClick={() => setNewProductOpen(true)}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
               style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
             >
               <Plus className="w-3.5 h-3.5" />
