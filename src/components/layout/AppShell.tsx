@@ -122,7 +122,7 @@ export const AppShell: React.FC<{
         }}
       >
         <div className="flex flex-col min-h-0 flex-1">
-          {/* Brand Logo Header — untouched Main_Logo.jpg on pure white */}
+          {/* Brand Logo Header — pure golden deer emblem on Dark Navy */}
           <div className="p-3 border-b border-white/10 flex flex-col gap-2">
             <button
               type="button"
@@ -418,8 +418,11 @@ export const AppShell: React.FC<{
           >
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-3">
-                <div className="w-40">
-                  <BrandLogo />
+                <div className="flex items-center gap-2.5">
+                  <BrandLogo compact />
+                  <span className="text-xs font-semibold tracking-wider uppercase text-amber-300">
+                    Golden Deer Atlas
+                  </span>
                 </div>
                 <button
                   type="button"

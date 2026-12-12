@@ -52,7 +52,10 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
         className="rounded-2xl p-5 border flex flex-col sm:flex-row items-center gap-4"
         style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
       >
-        <div className="w-36 shrink-0">
+        <div
+          className="w-28 h-28 rounded-2xl flex items-center justify-center shrink-0"
+          style={{ backgroundColor: '#0F1D36' }}
+        >
           <BrandLogo />
         </div>
         <div className="space-y-2 flex-1 w-full text-xs">

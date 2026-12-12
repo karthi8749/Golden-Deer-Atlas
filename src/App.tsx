@@ -40,8 +40,8 @@ const GoldenDeerRouter: React.FC = () => {
         className="min-h-screen flex flex-col items-center justify-center gap-3"
         style={{ backgroundColor: 'var(--gd-bg)', color: 'var(--gd-text)' }}
       >
-        <div className="bg-white rounded-2xl p-3 shadow-sm border border-black/5">
-          <img src="./main-logo.jpg" alt="Golden Deer Atlas" className="h-24 w-auto object-contain" />
+        <div className="p-2">
+          <img src="./deer-logo.png" alt="Golden Deer Atlas" className="h-24 w-24 object-contain" />
         </div>
         <div className="text-xs font-medium" style={{ color: 'var(--gd-muted)' }}>
           Loading Golden Deer Atlas workspace...
