@@ -1,16 +1,10 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
-  CheckSquare,
   Compass,
-  FileText,
-  FolderKanban,
   HelpCircle,
-  Image as ImageIcon,
-  Link2,
   Plus,
   Sparkles,
-  StickyNote,
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { formatRelativeTime } from '../../utils/format';
@@ -19,9 +13,9 @@ import { QuickCaptureTab } from '../layout/QuickCaptureModal';
 import { ProductFormModal } from '../product/ProductFormModal';
 
 export const DashboardView: React.FC<{
-  onOpenQuickCapture: (tab: QuickCaptureTab) => void;
+  onOpenQuickCapture?: (tab: QuickCaptureTab) => void;
   onOpenGuide?: () => void;
-}> = ({ onOpenQuickCapture, onOpenGuide }) => {
+}> = ({ onOpenGuide }) => {
   const {
     data,
     openProduct,
@@ -57,14 +51,14 @@ export const DashboardView: React.FC<{
 
   return (
     <div className="space-y-6">
-      {/* Optional Clean Starter Banner (Never forced) */}
+      {/* Optional Clean Starter Banner */}
       {isBlankWorkspace && (
         <div
           className="rounded-2xl p-4 border flex flex-wrap items-center justify-between gap-3 text-xs"
           style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-gold)' }}
         >
-          <div className="flex items-start gap-2.5">
-            <Sparkles className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--gd-gold-strong)' }} />
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="w-4 h-4 shrink-0" style={{ color: 'var(--gd-gold-strong)' }} />
             <div className="font-semibold text-sm">Golden Deer Atlas</div>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -144,7 +138,7 @@ export const DashboardView: React.FC<{
           <button
             type="button"
             onClick={resumeResearch}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold shrink-0 cursor-pointer"
+            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold shrink-0 cursor-pointer whitespace-nowrap"
             style={{ backgroundColor: 'var(--gd-navy)', color: '#FFFFFF' }}
           >
             <span>Resume</span>
@@ -153,7 +147,7 @@ export const DashboardView: React.FC<{
         </div>
       )}
 
-      {/* Main Two-Column Minimal Layout: My Products + Recent Activity */}
+      {/* Main Clean Layout: My Products + Recent Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-8 space-y-4">
           <div className="flex items-center justify-between gap-2">
@@ -238,7 +232,7 @@ export const DashboardView: React.FC<{
                         style={{ borderColor: 'var(--gd-border)' }}
                       >
                         <span style={{ color: 'var(--gd-muted)' }}>
-                          {prodCats.length} categories · {prodEntries.length} notes · {prodNodes.length} canvas cards
+                          {prodCats.length} categories · {prodEntries.length} notes · {prodNodes.length} canvas
                         </span>
                         <span className="font-semibold shrink-0" style={{ color: 'var(--gd-gold-strong)' }}>
                           Open →
@@ -249,128 +243,56 @@ export const DashboardView: React.FC<{
                 </div>
               );
             })}
-
-            {/* Add Another Product Card */}
-            <button
-              type="button"
-              onClick={() => setNewProductOpen(true)}
-              className="rounded-2xl p-6 border-2 border-dashed flex flex-col items-center justify-center text-center gap-2 cursor-pointer hover:opacity-85 min-h-[160px]"
-              style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
-            >
-              <div
-                className="w-10 h-10 rounded-full flex items-center justify-center"
-                style={{ backgroundColor: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' }}
-              >
-                <FolderKanban className="w-5 h-5" />
-              </div>
-              <div className="text-sm font-semibold">+ Add Product</div>
-              <div className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-                Spices, Coir Fibre, Charcoal, or any product
-              </div>
-            </button>
           </div>
         </div>
 
-        {/* Right Column: Quick Capture + Recent Activity */}
-        <div className="lg:col-span-4 space-y-4">
-          <div className="space-y-2.5">
-            <h2 className="text-base font-semibold">Quick Capture</h2>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => onOpenQuickCapture('note')}
-                className="flex items-center gap-2 p-2.5 rounded-xl border font-medium cursor-pointer hover:opacity-90"
-                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-              >
-                <StickyNote className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
-                <span>+ Note</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenQuickCapture('link')}
-                className="flex items-center gap-2 p-2.5 rounded-xl border font-medium cursor-pointer hover:opacity-90"
-                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-              >
-                <Link2 className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
-                <span>+ Link</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenQuickCapture('image')}
-                className="flex items-center gap-2 p-2.5 rounded-xl border font-medium cursor-pointer hover:opacity-90"
-                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-              >
-                <ImageIcon className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
-                <span>+ Image</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenQuickCapture('doc')}
-                className="flex items-center gap-2 p-2.5 rounded-xl border font-medium cursor-pointer hover:opacity-90"
-                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-              >
-                <FileText className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
-                <span>+ Document</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenQuickCapture('task')}
-                className="col-span-2 flex items-center justify-center gap-2 p-2.5 rounded-xl border font-medium cursor-pointer hover:opacity-90"
-                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-              >
-                <CheckSquare className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
-                <span>+ Create Task</span>
-              </button>
-            </div>
+        {/* Right Column: Recent Activity Only */}
+        <div className="lg:col-span-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold">Recent Activity</h2>
+            <button
+              type="button"
+              onClick={() => navigate({ section: 'timeline' })}
+              className="text-xs font-medium cursor-pointer"
+              style={{ color: 'var(--gd-gold-strong)' }}
+            >
+              Timeline →
+            </button>
           </div>
 
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold">Recent Activity</h2>
-              <button
-                type="button"
-                onClick={() => navigate({ section: 'timeline' })}
-                className="text-xs font-medium cursor-pointer"
-                style={{ color: 'var(--gd-gold-strong)' }}
-              >
-                Timeline →
-              </button>
-            </div>
-
-            <div
-              className="rounded-2xl p-4 border space-y-2.5"
-              style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-            >
-              {data.timeline.length === 0 ? (
-                <p className="text-xs py-3 text-center" style={{ color: 'var(--gd-muted)' }}>
-                  No activity yet.
-                </p>
-              ) : (
-                <div className="divide-y" style={{ borderColor: 'var(--gd-border)' }}>
-                  {data.timeline.slice(0, 5).map((ev) => {
-                    const prod = data.products.find((p) => p.id === ev.productId);
-                    return (
-                      <div key={ev.id} className="py-2 first:pt-0 last:pb-0 text-xs space-y-0.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold" style={{ color: 'var(--gd-gold-strong)' }}>
-                            {ev.action}
-                          </span>
-                          <span className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
-                            {formatRelativeTime(ev.timestamp)}
-                          </span>
-                        </div>
-                        <div className="font-medium truncate">{ev.title}</div>
-                        {prod && (
-                          <div className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
-                            {prod.name}
-                          </div>
-                        )}
+          <div
+            className="rounded-2xl p-4 border space-y-2.5"
+            style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+          >
+            {data.timeline.length === 0 ? (
+              <p className="text-xs py-4 text-center" style={{ color: 'var(--gd-muted)' }}>
+                No activity yet.
+              </p>
+            ) : (
+              <div className="divide-y" style={{ borderColor: 'var(--gd-border)' }}>
+                {data.timeline.slice(0, 7).map((ev) => {
+                  const prod = data.products.find((p) => p.id === ev.productId);
+                  return (
+                    <div key={ev.id} className="py-2.5 first:pt-0 last:pb-0 text-xs space-y-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold" style={{ color: 'var(--gd-gold-strong)' }}>
+                          {ev.action}
+                        </span>
+                        <span className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
+                          {formatRelativeTime(ev.timestamp)}
+                        </span>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                      <div className="font-medium truncate">{ev.title}</div>
+                      {prod && (
+                        <div className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
+                          {prod.name}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>
