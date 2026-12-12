@@ -1,7 +1,6 @@
-import React from 'react';
-import { ArrowLeft } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowLeft, Calculator, LayoutGrid, Pencil, StickyNote, Users, X } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
-import { ProductTab } from '../../types/workspace';
 import { CategoriesSection } from '../product/CategoriesSection';
 import { ProductFinancials } from '../product/ProductFinancials';
 import { ProductOverview } from '../product/ProductOverview';
@@ -9,30 +8,17 @@ import { VisualCanvas } from '../product/VisualCanvas';
 import { ContactsView } from './ContactsView';
 import { LibraryView } from './LibraryView';
 import { ResourcesView } from './ResourcesView';
-import { TimelineView } from './TimelineView';
 import { VisualLibraryView } from './VisualLibraryView';
 
-const WORKSPACE_TABS: Array<{ id: ProductTab; label: string }> = [
-  { id: 'categories', label: 'Categories & Research' },
-  { id: 'overview', label: 'Overview' },
-  { id: 'canvas', label: 'Visual Canvas' },
-  { id: 'timeline', label: 'Timeline' },
-  { id: 'notes', label: 'Notes' },
-  { id: 'resources', label: 'Links' },
-  { id: 'media', label: 'Images & Docs' },
-  { id: 'suppliers', label: 'Suppliers' },
-  { id: 'buyers', label: 'Buyers' },
-  { id: 'financials', label: 'Financials' },
-];
-
 export const ProductWorkspaceView: React.FC<{
-  onQuickCaptureForProduct: (
+  onQuickCaptureForProduct?: (
     tab: 'note' | 'link' | 'image' | 'doc',
     productId: string,
     categoryId?: string,
   ) => void;
-}> = ({ onQuickCaptureForProduct }) => {
+}> = () => {
   const { data, route, openProduct, navigate } = useWorkspace();
+  const [editModalOpen, setEditModalOpen] = useState(false);
 
   const product = data.products.find((p) => p.id === route.productId);
   if (!product) {
@@ -54,91 +40,160 @@ export const ProductWorkspaceView: React.FC<{
     );
   }
 
-  const activeTab = route.productTab || 'categories';
+  // If a category is selected, show Category workspace cleanly without extra headers
+  if (route.categoryId) {
+    return (
+      <CategoriesSection
+        product={product}
+        selectedCategoryId={route.categoryId}
+        onSelectCategory={(catId) => openProduct(product.id, 'categories', catId)}
+      />
+    );
+  }
+
+  const activeSection = route.productTab && route.productTab !== 'overview' ? route.productTab : 'categories';
 
   return (
-    <div className="space-y-5">
-      {/* Top Product Identity + Horizontal Scrollable Tabs */}
-      <div
-        className="rounded-2xl border overflow-hidden"
-        style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-      >
-        <div className="px-4 sm:px-5 pt-4 pb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => navigate({ section: 'dashboard' })}
-              className="p-1.5 rounded-xl border cursor-pointer shrink-0"
-              style={{ borderColor: 'var(--gd-border)' }}
-              title="Back to Dashboard"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-semibold truncate">{product.name}</h1>
-                <span
-                  className="px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0"
-                  style={{ backgroundColor: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' }}
-                >
-                  {product.status || 'Exploring'}
-                </span>
-              </div>
-              {product.description && (
-                <p className="text-xs truncate" style={{ color: 'var(--gd-muted)' }}>
-                  {product.description}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
+    <div className="space-y-6">
+      {/* Clean Minimal Header — No Boxed Tab Container, No Overview Tab */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (activeSection !== 'categories') openProduct(product.id, 'categories');
+              else navigate({ section: 'dashboard' });
+            }}
+            className="p-2 rounded-xl border cursor-pointer shrink-0"
+            style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+            title={activeSection !== 'categories' ? 'Back to Categories' : 'Back to Dashboard'}
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
 
-        {/* Scrollable Workspace Sub-Tabs */}
-        <div
-          className="px-3 sm:px-5 py-2 border-t flex items-center gap-1.5 overflow-x-auto"
-          style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
-        >
-          {WORKSPACE_TABS.map((t) => {
-            const active = activeTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => openProduct(product.id, t.id)}
-                className="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                style={{
-                  backgroundColor: active ? 'var(--gd-card)' : 'transparent',
-                  color: active ? 'var(--gd-gold-strong)' : 'var(--gd-muted)',
-                  border: active ? '1px solid var(--gd-border)' : '1px solid transparent',
-                }}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-semibold truncate">{product.name}</h1>
+              <span
+                className="px-2.5 py-0.5 rounded-full text-[11px] font-medium shrink-0"
+                style={{ backgroundColor: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' }}
               >
-                {t.label}
+                {product.status || 'Exploring'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setEditModalOpen(true)}
+                className="p-1.5 rounded-lg border cursor-pointer"
+                style={{ borderColor: 'var(--gd-border)', color: 'var(--gd-muted)' }}
+                title="Product Settings, Memory & Stages"
+              >
+                <Pencil className="w-3.5 h-3.5" />
               </button>
-            );
-          })}
+            </div>
+            {product.description && (
+              <p className="text-xs truncate" style={{ color: 'var(--gd-muted)' }}>
+                {product.description}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Tab Content */}
-      {activeTab === 'categories' && (
-        <CategoriesSection
-          product={product}
-          selectedCategoryId={route.categoryId}
-          onSelectCategory={(catId) => openProduct(product.id, 'categories', catId)}
-          onQuickCaptureForCategory={(capTab, catId) =>
-            onQuickCaptureForProduct(capTab, product.id, catId)
-          }
-        />
+      {/* Main Content: Categories OR Selected Product Tool */}
+      {activeSection === 'categories' && (
+        <>
+          <CategoriesSection
+            product={product}
+            selectedCategoryId={undefined}
+            onSelectCategory={(catId) => openProduct(product.id, 'categories', catId)}
+          />
+
+          {/* Separate Clean Minimal Product Tools Below Categories */}
+          <div className="pt-4 border-t space-y-2.5" style={{ borderColor: 'var(--gd-border)' }}>
+            <div className="text-xs font-semibold" style={{ color: 'var(--gd-muted)' }}>
+              {product.name} Workspace Tools
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => openProduct(product.id, 'canvas')}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-medium cursor-pointer hover:opacity-90"
+                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" style={{ color: 'var(--gd-gold-strong)' }} />
+                <span>Product Visual Canvas</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openProduct(product.id, 'notes')}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-medium cursor-pointer hover:opacity-90"
+                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+              >
+                <StickyNote className="w-3.5 h-3.5" style={{ color: 'var(--gd-gold-strong)' }} />
+                <span>All Notes</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openProduct(product.id, 'suppliers')}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-medium cursor-pointer hover:opacity-90"
+                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+              >
+                <Users className="w-3.5 h-3.5" style={{ color: 'var(--gd-gold-strong)' }} />
+                <span>Suppliers</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openProduct(product.id, 'buyers')}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-medium cursor-pointer hover:opacity-90"
+                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+              >
+                <Users className="w-3.5 h-3.5" style={{ color: 'var(--gd-gold-strong)' }} />
+                <span>Buyers</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openProduct(product.id, 'financials')}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-medium cursor-pointer hover:opacity-90"
+                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+              >
+                <Calculator className="w-3.5 h-3.5" style={{ color: 'var(--gd-gold-strong)' }} />
+                <span>Financials</span>
+              </button>
+            </div>
+          </div>
+        </>
       )}
-      {activeTab === 'overview' && <ProductOverview product={product} />}
-      {activeTab === 'canvas' && <VisualCanvas product={product} />}
-      {activeTab === 'timeline' && <TimelineView scopedProductId={product.id} />}
-      {activeTab === 'notes' && <LibraryView scopedProductId={product.id} />}
-      {activeTab === 'resources' && <ResourcesView scopedProductId={product.id} />}
-      {activeTab === 'media' && <VisualLibraryView scopedProductId={product.id} />}
-      {activeTab === 'suppliers' && <ContactsView scopedProductId={product.id} fixedRole="supplier" />}
-      {activeTab === 'buyers' && <ContactsView scopedProductId={product.id} fixedRole="buyer" />}
-      {activeTab === 'financials' && <ProductFinancials product={product} />}
+
+      {activeSection === 'canvas' && <VisualCanvas product={product} />}
+      {activeSection === 'notes' && <LibraryView scopedProductId={product.id} />}
+      {activeSection === 'resources' && <ResourcesView scopedProductId={product.id} />}
+      {activeSection === 'media' && <VisualLibraryView scopedProductId={product.id} />}
+      {activeSection === 'suppliers' && <ContactsView scopedProductId={product.id} fixedRole="supplier" />}
+      {activeSection === 'buyers' && <ContactsView scopedProductId={product.id} fixedRole="buyer" />}
+      {activeSection === 'financials' && <ProductFinancials product={product} />}
+
+      {/* Clean Modal for Product Info / Stages / Memory Notes (replaces Overview tab) */}
+      {editModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-[1px]">
+          <div
+            className="w-full max-w-3xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+            style={{ backgroundColor: 'var(--gd-bg)', borderColor: 'var(--gd-border)' }}
+          >
+            <div
+              className="px-5 py-3.5 border-b flex items-center justify-between"
+              style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+            >
+              <span className="text-sm font-semibold">{product.name} — Details, Stages &amp; Memory</span>
+              <button type="button" onClick={() => setEditModalOpen(false)} className="cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 sm:p-5 overflow-y-auto">
+              <ProductOverview product={product} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

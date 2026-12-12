@@ -14,7 +14,10 @@ import { formatBytes, formatRelativeTime } from '../../utils/format';
 import { AssetPreview } from '../common/AssetPreview';
 import { ConfirmModal } from '../common/ConfirmModal';
 
-export const VisualLibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProductId }) => {
+export const VisualLibraryView: React.FC<{
+  scopedProductId?: string;
+  scopedCategoryId?: string;
+}> = ({ scopedProductId, scopedCategoryId }) => {
   const { data, uploadAsset, deleteAsset, getAssetBlobUrl, notify } = useWorkspace();
 
   const [kindFilter, setKindFilter] = useState<'all' | 'image' | 'document'>('all');
@@ -28,6 +31,7 @@ export const VisualLibraryView: React.FC<{ scopedProductId?: string }> = ({ scop
     const q = search.trim().toLowerCase();
     return data.assets.filter((a) => {
       if (scopedProductId && a.productId !== scopedProductId) return false;
+      if (scopedCategoryId && a.categoryId && a.categoryId !== scopedCategoryId) return false;
       if (kindFilter !== 'all' && a.kind !== kindFilter) return false;
       if (!q) return true;
       return (
@@ -37,7 +41,7 @@ export const VisualLibraryView: React.FC<{ scopedProductId?: string }> = ({ scop
         a.tags.some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [data.assets, kindFilter, scopedProductId, search]);
+  }, [data.assets, kindFilter, scopedCategoryId, scopedProductId, search]);
 
   useEffect(() => {
     if (!lightboxAsset) {
@@ -59,6 +63,7 @@ export const VisualLibraryView: React.FC<{ scopedProductId?: string }> = ({ scop
             await uploadAsset(f, {
               title: `Pasted image ${new Date().toLocaleTimeString()}`,
               productId: scopedProductId,
+              categoryId: scopedCategoryId,
             });
             notify('Pasted image saved!', 'success');
           }
@@ -67,12 +72,12 @@ export const VisualLibraryView: React.FC<{ scopedProductId?: string }> = ({ scop
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [notify, scopedProductId, uploadAsset]);
+  }, [notify, scopedCategoryId, scopedProductId, uploadAsset]);
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     for (const f of Array.from(files)) {
-      await uploadAsset(f, { productId: scopedProductId });
+      await uploadAsset(f, { productId: scopedProductId, categoryId: scopedCategoryId });
     }
     notify(`Uploaded ${files.length} file${files.length > 1 ? 's' : ''}.`, 'success');
   };

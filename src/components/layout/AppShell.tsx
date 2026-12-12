@@ -4,16 +4,17 @@ import {
   BookOpen,
   Calculator,
   CheckSquare,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   CloudUpload,
   FolderKanban,
+  HelpCircle,
   Image as ImageIcon,
   LayoutDashboard,
   Link2,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   RefreshCw,
   Search,
@@ -52,7 +53,8 @@ export const AppShell: React.FC<{
   onOpenQuickCapture: (tab?: 'note' | 'link' | 'image' | 'doc' | 'task') => void;
   onOpenSearch: () => void;
   onOpenSync: () => void;
-}> = ({ children, onOpenQuickCapture, onOpenSearch, onOpenSync }) => {
+  onOpenGuide: () => void;
+}> = ({ children, onOpenQuickCapture, onOpenSearch, onOpenSync, onOpenGuide }) => {
   const {
     data,
     route,
@@ -66,10 +68,9 @@ export const AppShell: React.FC<{
   } = useWorkspace();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const collapsed = data.settings.sidebarCollapsed;
+  const sidebarClosed = data.settings.sidebarCollapsed;
   const isDark = data.settings.theme === 'dark';
 
-  // Global keyboard shortcut Ctrl+K / Cmd+K for search
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -110,10 +111,10 @@ export const AppShell: React.FC<{
       className="min-h-screen flex flex-col md:flex-row transition-colors duration-200"
       style={{ backgroundColor: 'var(--gd-bg)', color: 'var(--gd-text)' }}
     >
-      {/* Desktop Left Collapsible Sidebar */}
+      {/* Desktop Slide-In / Slide-Out Sidebar */}
       <aside
-        className={`hidden md:flex flex-col justify-between shrink-0 sticky top-0 h-screen transition-all duration-200 border-r ${
-          collapsed ? 'w-[76px]' : 'w-60'
+        className={`hidden md:flex flex-col justify-between shrink-0 sticky top-0 h-screen transition-all duration-200 overflow-hidden ${
+          sidebarClosed ? 'w-0 border-r-0 opacity-0 pointer-events-none' : 'w-56 border-r opacity-100'
         }`}
         style={{
           backgroundColor: '#0F1D36',
@@ -121,46 +122,59 @@ export const AppShell: React.FC<{
           color: '#E2E8F0',
         }}
       >
-        <div className="flex flex-col min-h-0 flex-1">
-          {/* Brand Logo Header — pure golden deer emblem on Dark Navy */}
-          <div className="p-3 border-b border-white/10 flex flex-col gap-2">
+        <div className="flex flex-col min-h-0 flex-1 w-56">
+          {/* Brand Logo Header — Compact so all 11 items fit cleanly */}
+          <div className="px-3 py-2.5 border-b border-white/10 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => handleNavClick('dashboard')}
-              className="w-full cursor-pointer text-left"
+              className="flex items-center gap-2.5 min-w-0 cursor-pointer text-left"
               title="Golden Deer Atlas Dashboard"
             >
-              <BrandLogo compact={collapsed} />
-            </button>
-            {!collapsed && (
-              <div className="text-center text-[11px] font-semibold tracking-wider uppercase text-amber-300/90">
-                Golden Deer Atlas
+              <img
+                src="./deer-logo.png"
+                alt="Golden Deer Atlas"
+                className="w-10 h-10 object-contain shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold tracking-wider uppercase text-amber-300 leading-tight">
+                  Golden Deer
+                </div>
+                <div className="text-[10px] tracking-widest uppercase text-slate-400">
+                  Atlas
+                </div>
               </div>
-            )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateSettings({ sidebarCollapsed: true })}
+              className="p-1.5 rounded-lg text-slate-300 hover:bg-white/10 cursor-pointer shrink-0"
+              title="Slide sidebar closed"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
           </div>
 
-          {/* Nav Links */}
-          <nav className="flex-1 overflow-y-auto p-2.5 space-y-1">
+          {/* All 11 Nav Links — Clean compact spacing so all show cleanly without clipping */}
+          <nav className="flex-1 overflow-y-auto px-2.5 py-2 space-y-0.5">
             {NAV_ITEMS.map((item, idx) => {
               const Icon = item.icon;
               const active = activeNavId === item.id;
-              const showBizHeader = !collapsed && idx === 6;
+              const showBizHeader = idx === 6;
               const showSysDivider = idx === 10;
               return (
                 <React.Fragment key={item.id}>
                   {showBizHeader && (
-                    <div className="pt-3 pb-1 px-3 text-[11px] font-medium uppercase tracking-wider text-slate-400/70">
-                      Export &amp; Operations
+                    <div className="pt-2 pb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400/70">
+                      Business
                     </div>
                   )}
-                  {showSysDivider && <div className="my-2 border-t border-white/10" />}
+                  {showSysDivider && <div className="my-1.5 border-t border-white/10" />}
                   <button
                     type="button"
                     onClick={() => handleNavClick(item.id)}
-                    title={collapsed ? item.label : undefined}
-                    className={`w-full flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] transition-colors cursor-pointer ${
-                      collapsed ? 'justify-center px-2' : ''
-                    }`}
+                    className="w-full flex items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px] transition-colors cursor-pointer"
                     style={{
                       backgroundColor: active ? 'rgba(200, 155, 60, 0.16)' : 'transparent',
                       color: active ? '#E0B85C' : '#CBD5E1',
@@ -168,34 +182,24 @@ export const AppShell: React.FC<{
                     }}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
-                    {!collapsed && <span className="truncate">{item.label}</span>}
+                    <span className="truncate">{item.label}</span>
                   </button>
                 </React.Fragment>
               );
             })}
           </nav>
-        </div>
 
-        {/* Collapse Sidebar Footer */}
-        <div className="p-2.5 border-t border-white/10 flex items-center justify-between gap-2">
-          {!collapsed && (
+          {/* Compact Footer */}
+          <div className="px-3 py-2 border-t border-white/10 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={toggleTheme}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-white/5 cursor-pointer"
+              className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-white/5 cursor-pointer"
             >
               {isDark ? <Sun className="w-3.5 h-3.5 text-amber-300" /> : <Moon className="w-3.5 h-3.5" />}
-              <span>{isDark ? 'Light' : 'Dark'}</span>
+              <span>{isDark ? 'Light Mode' : 'Dark Mode'}</span>
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => updateSettings({ sidebarCollapsed: !collapsed })}
-            className="p-2 rounded-lg text-slate-300 hover:bg-white/10 cursor-pointer ml-auto"
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-          </button>
+          </div>
         </div>
       </aside>
 
@@ -210,8 +214,25 @@ export const AppShell: React.FC<{
           }}
         >
           <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
-            {/* Left: Mobile Logo + Breadcrumb / Title */}
+            {/* Left: Desktop Slide-in Sidebar Toggle + Mobile Logo + Breadcrumb */}
             <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => updateSettings({ sidebarCollapsed: !sidebarClosed })}
+                className="hidden md:flex items-center justify-center p-2 rounded-xl border cursor-pointer hover:opacity-85 shrink-0"
+                style={{
+                  backgroundColor: 'var(--gd-card)',
+                  borderColor: 'var(--gd-border)',
+                }}
+                title={sidebarClosed ? 'Open sidebar' : 'Close sidebar'}
+              >
+                {sidebarClosed ? (
+                  <PanelLeftOpen className="w-4 h-4" />
+                ) : (
+                  <PanelLeftClose className="w-4 h-4" />
+                )}
+              </button>
+
               <button
                 type="button"
                 onClick={() => handleNavClick('dashboard')}
@@ -263,8 +284,23 @@ export const AppShell: React.FC<{
               </div>
             </div>
 
-            {/* Right: Search, Quick Add, GitHub Upload/Sync, Theme */}
+            {/* Right: Search, Guide, Quick Add, GitHub Upload/Sync */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs cursor-pointer hover:opacity-85"
+                style={{
+                  backgroundColor: 'var(--gd-card)',
+                  borderColor: 'var(--gd-border)',
+                  color: 'var(--gd-muted)',
+                }}
+                title="How to use Golden Deer Atlas"
+              >
+                <HelpCircle className="w-3.5 h-3.5" style={{ color: 'var(--gd-gold-strong)' }} />
+                <span className="hidden sm:inline">Guide</span>
+              </button>
+
               <button
                 type="button"
                 onClick={onOpenSearch}
@@ -278,9 +314,6 @@ export const AppShell: React.FC<{
               >
                 <Search className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Search...</span>
-                <kbd className="hidden lg:inline px-1.5 py-0.5 text-[10px] rounded border border-current/20">
-                  Ctrl+K
-                </kbd>
               </button>
 
               <button
@@ -408,10 +441,7 @@ export const AppShell: React.FC<{
       {/* Mobile Full Navigation Drawer */}
       {mobileMenuOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex">
-          <div
-            className="flex-1 bg-black/50"
-            onClick={() => setMobileMenuOpen(false)}
-          />
+          <div className="flex-1 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
           <div
             className="w-72 max-w-[85vw] h-full overflow-y-auto p-4 flex flex-col justify-between"
             style={{ backgroundColor: '#0F1D36', color: '#E2E8F0' }}

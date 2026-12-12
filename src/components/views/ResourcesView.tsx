@@ -5,7 +5,10 @@ import { formatRelativeTime } from '../../utils/format';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { SavedResource } from '../../types/workspace';
 
-export const ResourcesView: React.FC<{ scopedProductId?: string }> = ({ scopedProductId }) => {
+export const ResourcesView: React.FC<{
+  scopedProductId?: string;
+  scopedCategoryId?: string;
+}> = ({ scopedProductId, scopedCategoryId }) => {
   const { data, addResource, updateResource, deleteResource, notify } = useWorkspace();
   const [search, setSearch] = useState('');
   const [filterProduct, setFilterProduct] = useState<string>(scopedProductId || 'all');
@@ -16,7 +19,7 @@ export const ResourcesView: React.FC<{ scopedProductId?: string }> = ({ scopedPr
   const [sourceType, setSourceType] = useState('Website');
   const [takeaway, setTakeaway] = useState('');
   const [productId, setProductId] = useState(scopedProductId || '');
-  const [categoryId, setCategoryId] = useState('');
+  const [categoryId, setCategoryId] = useState(scopedCategoryId || '');
   const [tagsRaw, setTagsRaw] = useState('');
   const [deleting, setDeleting] = useState<SavedResource | null>(null);
 
@@ -26,6 +29,7 @@ export const ResourcesView: React.FC<{ scopedProductId?: string }> = ({ scopedPr
     const q = search.trim().toLowerCase();
     return data.resources.filter((r) => {
       if (activeFilterProd !== 'all' && r.productId !== activeFilterProd) return false;
+      if (scopedCategoryId && r.categoryId && r.categoryId !== scopedCategoryId) return false;
       if (!q) return true;
       return (
         r.title.toLowerCase().includes(q) ||
@@ -35,7 +39,7 @@ export const ResourcesView: React.FC<{ scopedProductId?: string }> = ({ scopedPr
         r.tags.some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [activeFilterProd, data.resources, search]);
+  }, [activeFilterProd, data.resources, scopedCategoryId, search]);
 
   const categoriesForProd = data.categories.filter((c) => c.productId === productId);
 
@@ -48,7 +52,7 @@ export const ResourcesView: React.FC<{ scopedProductId?: string }> = ({ scopedPr
       sourceType,
       takeaway,
       productId: productId || undefined,
-      categoryId: categoryId || undefined,
+      categoryId: scopedCategoryId || categoryId || undefined,
       tags: tagsRaw
         .split(',')
         .map((s) => s.trim())
@@ -76,6 +80,7 @@ export const ResourcesView: React.FC<{ scopedProductId?: string }> = ({ scopedPr
           type="button"
           onClick={() => {
             setProductId(scopedProductId || '');
+            setCategoryId(scopedCategoryId || '');
             setShowAdd(true);
           }}
           className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"

@@ -4,6 +4,7 @@ import { AppShell } from './components/layout/AppShell';
 import { GitHubSyncModal } from './components/layout/GitHubSyncModal';
 import { GlobalSearchModal } from './components/layout/GlobalSearchModal';
 import { QuickCaptureModal, QuickCaptureTab } from './components/layout/QuickCaptureModal';
+import { WalkthroughModal } from './components/layout/WalkthroughModal';
 import { ContactsView } from './components/views/ContactsView';
 import { DashboardView } from './components/views/DashboardView';
 import { ExportKnowledgeView } from './components/views/ExportKnowledgeView';
@@ -26,6 +27,7 @@ const GoldenDeerRouter: React.FC = () => {
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const openQuick = (tab: QuickCaptureTab = 'note', productId?: string, categoryId?: string) => {
     setQuickTab(tab);
@@ -56,9 +58,13 @@ const GoldenDeerRouter: React.FC = () => {
         onOpenQuickCapture={(tab) => openQuick(tab)}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenSync={() => setSyncOpen(true)}
+        onOpenGuide={() => setGuideOpen(true)}
       >
         {route.section === 'dashboard' && (
-          <DashboardView onOpenQuickCapture={(tab) => openQuick(tab)} />
+          <DashboardView
+            onOpenQuickCapture={(tab) => openQuick(tab)}
+            onOpenGuide={() => setGuideOpen(true)}
+          />
         )}
         {route.section === 'products' && <ProductsView />}
         {route.section === 'product-workspace' && (
@@ -86,6 +92,7 @@ const GoldenDeerRouter: React.FC = () => {
       />
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <GitHubSyncModal open={syncOpen} onClose={() => setSyncOpen(false)} />
+      <WalkthroughModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </>
   );
 };

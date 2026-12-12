@@ -35,6 +35,7 @@ export function createInitialWorkspaceData(): WorkspaceData {
     entries: [],
     canvasNodes: [],
     canvasEdges: [],
+    canvasStrokes: [],
     resources: [],
     assets: [],
     contacts: [],
@@ -84,7 +85,11 @@ export async function loadWorkspaceFromDb(): Promise<WorkspaceData> {
       const req = store.get(WORKSPACE_KEY);
       req.onsuccess = () => {
         if (req.result) {
-          resolve(req.result as WorkspaceData);
+          const loaded = req.result as WorkspaceData;
+          resolve({
+            ...loaded,
+            canvasStrokes: loaded.canvasStrokes || [],
+          });
         } else {
           const initial = createInitialWorkspaceData();
           saveWorkspaceToDb(initial).then(() => resolve(initial)).catch(() => resolve(initial));

@@ -5,6 +5,7 @@ import {
   Compass,
   FileText,
   FolderKanban,
+  HelpCircle,
   Image as ImageIcon,
   Link2,
   Plus,
@@ -19,7 +20,8 @@ import { ProductFormModal } from '../product/ProductFormModal';
 
 export const DashboardView: React.FC<{
   onOpenQuickCapture: (tab: QuickCaptureTab) => void;
-}> = ({ onOpenQuickCapture }) => {
+  onOpenGuide?: () => void;
+}> = ({ onOpenQuickCapture, onOpenGuide }) => {
   const {
     data,
     openProduct,
@@ -32,9 +34,6 @@ export const DashboardView: React.FC<{
   const [newProductOpen, setNewProductOpen] = useState(false);
 
   const activeProducts = data.products.filter((p) => !p.archived);
-  const totalImages = data.assets.filter((a) => a.kind === 'image').length;
-  const totalDocs = data.assets.filter((a) => a.kind === 'document').length;
-  const pendingTasks = data.tasks.filter((t) => t.status !== 'done').length;
 
   // Continue Research context
   const lastProduct =
@@ -56,16 +55,6 @@ export const DashboardView: React.FC<{
     data.resources.length === 0 &&
     !data.settings.demoBannerDismissed;
 
-  const metrics = [
-    { label: 'Products', value: activeProducts.length, onClick: () => navigate({ section: 'products' }) },
-    { label: 'Research Entries', value: data.entries.length, onClick: () => navigate({ section: 'library' }) },
-    { label: 'Categories', value: data.categories.length, onClick: () => lastProduct && openProduct(lastProduct.id, 'categories') },
-    { label: 'Saved Links', value: data.resources.length, onClick: () => navigate({ section: 'resources' }) },
-    { label: 'Images', value: totalImages, onClick: () => navigate({ section: 'visuals' }) },
-    { label: 'Documents', value: totalDocs, onClick: () => navigate({ section: 'visuals' }) },
-    { label: 'Pending Tasks', value: pendingTasks, highlight: pendingTasks > 0, onClick: () => navigate({ section: 'tasks' }) },
-  ];
-
   return (
     <div className="space-y-6">
       {/* Optional Clean Starter Banner (Never forced) */}
@@ -79,18 +68,29 @@ export const DashboardView: React.FC<{
             <div>
               <div className="font-semibold text-sm">Welcome to Golden Deer Atlas</div>
               <p style={{ color: 'var(--gd-muted)' }}>
-                Your workspace starts clean with <strong>Cocopeat</strong> and zero fake numbers or forced templates. Click <strong>Cocopeat</strong> below to start adding your own categories &amp; research, or preview with sample export data.
+                Click <strong>Cocopeat</strong> below to create categories and open your Visual Canvas, or preview with sample export data.
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onOpenGuide && (
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-xl border font-medium cursor-pointer"
+                style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+                <span>Quick Guide</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={loadDemoShowcase}
               className="px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
               style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
             >
-              Load Sample Cocopeat Demo
+              Load Sample Demo
             </button>
             <button
               type="button"
@@ -104,57 +104,8 @@ export const DashboardView: React.FC<{
         </div>
       )}
 
-      {/* E. Quick Capture Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
-        <button
-          type="button"
-          onClick={() => onOpenQuickCapture('note')}
-          className="flex items-center justify-center gap-2 p-3 rounded-2xl border font-medium cursor-pointer hover:opacity-90 transition-colors"
-          style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-        >
-          <StickyNote className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
-          <span>+ Research Note</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenQuickCapture('link')}
-          className="flex items-center justify-center gap-2 p-3 rounded-2xl border font-medium cursor-pointer hover:opacity-90 transition-colors"
-          style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-        >
-          <Link2 className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
-          <span>+ Save Link</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenQuickCapture('image')}
-          className="flex items-center justify-center gap-2 p-3 rounded-2xl border font-medium cursor-pointer hover:opacity-90 transition-colors"
-          style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-        >
-          <ImageIcon className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
-          <span>+ Upload Image</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenQuickCapture('doc')}
-          className="flex items-center justify-center gap-2 p-3 rounded-2xl border font-medium cursor-pointer hover:opacity-90 transition-colors"
-          style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-        >
-          <FileText className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
-          <span>+ Add Document</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onOpenQuickCapture('task')}
-          className="col-span-2 sm:col-span-1 flex items-center justify-center gap-2 p-3 rounded-2xl border font-medium cursor-pointer hover:opacity-90 transition-colors"
-          style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-        >
-          <CheckSquare className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
-          <span>+ Create Task</span>
-        </button>
-      </div>
-
-      {/* C. Continue Research Card */}
-      {lastProduct && (
+      {/* Continue Research Card */}
+      {lastProduct && (data.entries.length > 0 || data.categories.length > 0 || lastProduct.pendingQuestions || lastProduct.nextPlannedAction) && (
         <div
           className="rounded-2xl p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-gold)' }}
@@ -169,7 +120,7 @@ export const DashboardView: React.FC<{
                 Continue Research
               </span>
               <span style={{ color: 'var(--gd-muted)' }}>
-                Last activity: {formatRelativeTime(data.resumeState.lastVisitedAt || lastProduct.updatedAt)}
+                {formatRelativeTime(data.resumeState.lastVisitedAt || lastProduct.updatedAt)}
               </span>
             </div>
 
@@ -183,12 +134,12 @@ export const DashboardView: React.FC<{
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs" style={{ color: 'var(--gd-muted)' }}>
                 {lastProduct.pendingQuestions && (
                   <span>
-                    <strong>Pending Question:</strong> {lastProduct.pendingQuestions}
+                    <strong>Pending:</strong> {lastProduct.pendingQuestions}
                   </span>
                 )}
                 {lastProduct.nextPlannedAction && (
                   <span>
-                    <strong>Next Action:</strong> {lastProduct.nextPlannedAction}
+                    <strong>Next:</strong> {lastProduct.nextPlannedAction}
                   </span>
                 )}
               </div>
@@ -207,40 +158,14 @@ export const DashboardView: React.FC<{
         </div>
       )}
 
-      {/* Real Database Counters (Zero Fake Statistics) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-        {metrics.map((m, idx) => (
-          <button
-            key={m.label}
-            type="button"
-            onClick={m.onClick}
-            className={`${
-              idx === metrics.length - 1 ? 'col-span-2 sm:col-span-4 lg:col-span-1' : ''
-            } rounded-2xl p-3.5 border text-left cursor-pointer hover:opacity-90 transition-opacity`}
-            style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-          >
-            <div className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
-              {m.label}
-            </div>
-            <div
-              className="text-xl font-semibold mt-1"
-              style={{ color: m.highlight ? 'var(--gd-gold-strong)' : 'var(--gd-text)' }}
-            >
-              {m.value}
-            </div>
-          </button>
-        ))}
-      </div>
-
-      {/* A. My Products + B. Recent Activity + D. Research Progress */}
+      {/* Main Two-Column Minimal Layout: My Products + Recent Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* A. My Products */}
-        <div className="lg:col-span-8 space-y-3">
+        <div className="lg:col-span-8 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-semibold">My Products</h2>
               <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-                Click a product (e.g. Cocopeat) to view its categories and research data.
+                Click a product to open its categories, Visual Canvas, and notes.
               </p>
             </div>
             <button
@@ -258,6 +183,7 @@ export const DashboardView: React.FC<{
             {activeProducts.map((prod) => {
               const prodCats = data.categories.filter((c) => c.productId === prod.id);
               const prodEntries = data.entries.filter((e) => e.productId === prod.id);
+              const prodNodes = data.canvasNodes.filter((n) => n.productId === prod.id);
               const prodStages = data.stages.filter((s) => s.productId === prod.id);
               const doneStages = prodStages.filter((s) => s.completed).length;
               const cover = prod.coverAssetId
@@ -294,20 +220,13 @@ export const DashboardView: React.FC<{
                           {prod.description}
                         </p>
                       )}
-
-                      {prod.targetCountries.length > 0 && (
-                        <div className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
-                          {prod.targetCountries.join(' · ')}
-                        </div>
-                      )}
                     </div>
 
-                    <div className="space-y-2.5 pt-2">
-                      {/* User-defined stage progress ONLY */}
-                      {prodStages.length > 0 ? (
+                    <div className="space-y-2 pt-2">
+                      {prodStages.length > 0 && (
                         <div className="space-y-1 text-xs">
                           <div className="flex justify-between" style={{ color: 'var(--gd-muted)' }}>
-                            <span>Your Research Stages</span>
+                            <span>Research Stages</span>
                             <span className="font-medium">
                               {doneStages}/{prodStages.length}
                             </span>
@@ -322,11 +241,6 @@ export const DashboardView: React.FC<{
                             />
                           </div>
                         </div>
-                      ) : (
-                        <div className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
-                          {prodCats.length} {prodCats.length === 1 ? 'category' : 'categories'} ·{' '}
-                          {prodEntries.length} {prodEntries.length === 1 ? 'entry' : 'entries'}
-                        </div>
                       )}
 
                       <div
@@ -334,10 +248,10 @@ export const DashboardView: React.FC<{
                         style={{ borderColor: 'var(--gd-border)' }}
                       >
                         <span style={{ color: 'var(--gd-muted)' }}>
-                          Updated {formatRelativeTime(prod.updatedAt)}
+                          {prodCats.length} categories · {prodEntries.length} notes · {prodNodes.length} canvas cards
                         </span>
-                        <span className="font-semibold" style={{ color: 'var(--gd-gold-strong)' }}>
-                          Open Categories →
+                        <span className="font-semibold shrink-0" style={{ color: 'var(--gd-gold-strong)' }}>
+                          Open →
                         </span>
                       </div>
                     </div>
@@ -350,7 +264,7 @@ export const DashboardView: React.FC<{
             <button
               type="button"
               onClick={() => setNewProductOpen(true)}
-              className="rounded-2xl p-6 border-2 border-dashed flex flex-col items-center justify-center text-center gap-2 cursor-pointer hover:opacity-85 min-h-[170px]"
+              className="rounded-2xl p-6 border-2 border-dashed flex flex-col items-center justify-center text-center gap-2 cursor-pointer hover:opacity-85 min-h-[160px]"
               style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
             >
               <div
@@ -359,123 +273,114 @@ export const DashboardView: React.FC<{
               >
                 <FolderKanban className="w-5 h-5" />
               </div>
-              <div className="text-sm font-semibold">+ Add Another Product</div>
+              <div className="text-sm font-semibold">+ Add Product</div>
               <div className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-                Spices, Coir Fibre, Charcoal, Food, or any product
+                Spices, Coir Fibre, Charcoal, or any product
               </div>
             </button>
-          </div>
-
-          {/* D. Research Progress (Strictly Stage-Based & Category-State-Based) */}
-          <div
-            className="rounded-2xl p-4 sm:p-5 border space-y-3"
-            style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">Research Progress</h3>
-              <span className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-                Based strictly on user-defined stages &amp; category states
-              </span>
-            </div>
-
-            {data.stages.length === 0 && data.categories.length === 0 ? (
-              <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-                No stages or categories marked yet. Open a product&apos;s Overview tab to define your own stages, or mark categories as In Progress / Completed.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {activeProducts.map((prod) => {
-                  const stgs = data.stages.filter((s) => s.productId === prod.id);
-                  const cats = data.categories.filter((c) => c.productId === prod.id);
-                  const stgDone = stgs.filter((s) => s.completed).length;
-                  const catDone = cats.filter((c) => c.completionState === 'completed').length;
-                  if (stgs.length === 0 && cats.length === 0) return null;
-
-                  const ratio =
-                    stgs.length > 0
-                      ? stgDone / stgs.length
-                      : cats.length > 0
-                        ? catDone / cats.length
-                        : 0;
-
-                  return (
-                    <div key={prod.id} className="space-y-1 text-xs">
-                      <div className="flex justify-between">
-                        <button
-                          type="button"
-                          onClick={() => openProduct(prod.id, 'overview')}
-                          className="font-medium hover:underline cursor-pointer"
-                        >
-                          {prod.name}
-                        </button>
-                        <span style={{ color: 'var(--gd-muted)' }}>
-                          {stgs.length > 0
-                            ? `${stgDone}/${stgs.length} stages done`
-                            : `${catDone}/${cats.length} categories completed`}
-                        </span>
-                      </div>
-                      <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--gd-subtle)' }}>
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{ width: `${Math.round(ratio * 100)}%`, backgroundColor: '#C89B3C' }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
           </div>
         </div>
 
-        {/* B. Recent Research Activity */}
-        <div className="lg:col-span-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">Recent Activity</h2>
-            <button
-              type="button"
-              onClick={() => navigate({ section: 'timeline' })}
-              className="text-xs font-medium cursor-pointer"
-              style={{ color: 'var(--gd-gold-strong)' }}
-            >
-              Timeline →
-            </button>
+        {/* Right Column: Quick Capture + Recent Activity */}
+        <div className="lg:col-span-4 space-y-4">
+          <div className="space-y-2.5">
+            <h2 className="text-base font-semibold">Quick Capture</h2>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => onOpenQuickCapture('note')}
+                className="flex items-center gap-2 p-2.5 rounded-xl border font-medium cursor-pointer hover:opacity-90"
+                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+              >
+                <StickyNote className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
+                <span>+ Note</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenQuickCapture('link')}
+                className="flex items-center gap-2 p-2.5 rounded-xl border font-medium cursor-pointer hover:opacity-90"
+                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+              >
+                <Link2 className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
+                <span>+ Link</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenQuickCapture('image')}
+                className="flex items-center gap-2 p-2.5 rounded-xl border font-medium cursor-pointer hover:opacity-90"
+                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+              >
+                <ImageIcon className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
+                <span>+ Image</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenQuickCapture('doc')}
+                className="flex items-center gap-2 p-2.5 rounded-xl border font-medium cursor-pointer hover:opacity-90"
+                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+              >
+                <FileText className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
+                <span>+ Document</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenQuickCapture('task')}
+                className="col-span-2 flex items-center justify-center gap-2 p-2.5 rounded-xl border font-medium cursor-pointer hover:opacity-90"
+                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+              >
+                <CheckSquare className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
+                <span>+ Create Task</span>
+              </button>
+            </div>
           </div>
 
-          <div
-            className="rounded-2xl p-4 border space-y-3"
-            style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-          >
-            {data.timeline.length === 0 ? (
-              <p className="text-xs py-4 text-center" style={{ color: 'var(--gd-muted)' }}>
-                No activity yet. Any note, link, image, or decision you add appears here.
-              </p>
-            ) : (
-              <div className="divide-y" style={{ borderColor: 'var(--gd-border)' }}>
-                {data.timeline.slice(0, 7).map((ev) => {
-                  const prod = data.products.find((p) => p.id === ev.productId);
-                  return (
-                    <div key={ev.id} className="py-2.5 first:pt-0 last:pb-0 text-xs space-y-0.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold" style={{ color: 'var(--gd-gold-strong)' }}>
-                          {ev.action}
-                        </span>
-                        <span className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
-                          {formatRelativeTime(ev.timestamp)}
-                        </span>
-                      </div>
-                      <div className="font-medium truncate">{ev.title}</div>
-                      {(prod || ev.detail) && (
-                        <div className="truncate" style={{ color: 'var(--gd-muted)' }}>
-                          {prod ? `${prod.name}${ev.detail ? ' · ' : ''}` : ''}
-                          {ev.detail || ''}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold">Recent Activity</h2>
+              <button
+                type="button"
+                onClick={() => navigate({ section: 'timeline' })}
+                className="text-xs font-medium cursor-pointer"
+                style={{ color: 'var(--gd-gold-strong)' }}
+              >
+                Timeline →
+              </button>
+            </div>
+
+            <div
+              className="rounded-2xl p-4 border space-y-2.5"
+              style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+            >
+              {data.timeline.length === 0 ? (
+                <p className="text-xs py-3 text-center" style={{ color: 'var(--gd-muted)' }}>
+                  No activity yet.
+                </p>
+              ) : (
+                <div className="divide-y" style={{ borderColor: 'var(--gd-border)' }}>
+                  {data.timeline.slice(0, 5).map((ev) => {
+                    const prod = data.products.find((p) => p.id === ev.productId);
+                    return (
+                      <div key={ev.id} className="py-2 first:pt-0 last:pb-0 text-xs space-y-0.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold" style={{ color: 'var(--gd-gold-strong)' }}>
+                            {ev.action}
+                          </span>
+                          <span className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
+                            {formatRelativeTime(ev.timestamp)}
+                          </span>
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                        <div className="font-medium truncate">{ev.title}</div>
+                        {prod && (
+                          <div className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
+                            {prod.name}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

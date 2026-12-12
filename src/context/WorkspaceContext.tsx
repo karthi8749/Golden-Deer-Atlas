@@ -10,6 +10,7 @@ import React, {
 import {
   CanvasEdge,
   CanvasNode,
+  CanvasStroke,
   ExportKnowledgeItem,
   FinancialScenario,
   GitHubSyncConfig,
@@ -186,6 +187,9 @@ interface WorkspaceContextValue {
   addCanvasEdge: (edge: Omit<CanvasEdge, 'id' | 'updatedAt'>) => CanvasEdge;
   updateCanvasEdge: (id: string, patch: Partial<CanvasEdge>) => void;
   deleteCanvasEdge: (id: string) => void;
+  addCanvasStroke: (stroke: Omit<CanvasStroke, 'id' | 'updatedAt'>) => CanvasStroke;
+  deleteCanvasStroke: (id: string) => void;
+  clearCanvasStrokes: (productId: string, categoryId?: string) => void;
 
   // Saved Resources
   addResource: (input: {
@@ -624,6 +628,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         prev.entries.filter((e) => e.productId === id).forEach((e) => (dels[e.id] = now));
         prev.canvasNodes.filter((n) => n.productId === id).forEach((n) => (dels[n.id] = now));
         prev.canvasEdges.filter((e) => e.productId === id).forEach((e) => (dels[e.id] = now));
+        (prev.canvasStrokes || []).filter((s) => s.productId === id).forEach((s) => (dels[s.id] = now));
         prev.resources.filter((r) => r.productId === id).forEach((r) => (dels[r.id] = now));
         prev.assets.filter((a) => a.productId === id).forEach((a) => (dels[a.id] = now));
         prev.contacts.filter((c) => c.productId === id).forEach((c) => (dels[c.id] = now));
@@ -639,6 +644,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           entries: prev.entries.filter((e) => e.productId !== id),
           canvasNodes: prev.canvasNodes.filter((n) => n.productId !== id),
           canvasEdges: prev.canvasEdges.filter((e) => e.productId !== id),
+          canvasStrokes: (prev.canvasStrokes || []).filter((s) => s.productId !== id),
           resources: prev.resources.filter((r) => r.productId !== id),
           assets: prev.assets.filter((a) => a.productId !== id),
           contacts: prev.contacts.filter((c) => c.productId !== id),
@@ -979,6 +985,51 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         deletedIds: { ...prev.deletedIds, [id]: now },
         canvasEdges: prev.canvasEdges.filter((e) => e.id !== id),
       }));
+    },
+    [commitData],
+  );
+
+  const addCanvasStroke = useCallback(
+    (stroke: Omit<CanvasStroke, 'id' | 'updatedAt'>): CanvasStroke => {
+      const now = nowIso();
+      const created: CanvasStroke = { ...stroke, id: createId('cs'), updatedAt: now };
+      commitData((prev) => ({
+        ...prev,
+        canvasStrokes: [...(prev.canvasStrokes || []), created],
+      }));
+      return created;
+    },
+    [commitData],
+  );
+
+  const deleteCanvasStroke = useCallback(
+    (id: string) => {
+      const now = nowIso();
+      commitData((prev) => ({
+        ...prev,
+        deletedIds: { ...prev.deletedIds, [id]: now },
+        canvasStrokes: (prev.canvasStrokes || []).filter((s) => s.id !== id),
+      }));
+    },
+    [commitData],
+  );
+
+  const clearCanvasStrokes = useCallback(
+    (productId: string, categoryId?: string) => {
+      const now = nowIso();
+      commitData((prev) => {
+        const dels = { ...prev.deletedIds };
+        const remaining = (prev.canvasStrokes || []).filter((s) => {
+          const match = s.productId === productId && (!categoryId || s.categoryId === categoryId);
+          if (match) dels[s.id] = now;
+          return !match;
+        });
+        return {
+          ...prev,
+          deletedIds: dels,
+          canvasStrokes: remaining,
+        };
+      });
     },
     [commitData],
   );
@@ -1423,6 +1474,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       addCanvasEdge,
       updateCanvasEdge,
       deleteCanvasEdge,
+      addCanvasStroke,
+      deleteCanvasStroke,
+      clearCanvasStrokes,
       addResource,
       updateResource,
       deleteResource,
@@ -1485,6 +1539,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       addCanvasEdge,
       updateCanvasEdge,
       deleteCanvasEdge,
+      addCanvasStroke,
+      deleteCanvasStroke,
+      clearCanvasStrokes,
       addResource,
       updateResource,
       deleteResource,

@@ -5,7 +5,10 @@ import { ResearchEntry } from '../../types/workspace';
 import { formatDateTime } from '../../utils/format';
 import { DiffCompareModal } from '../product/DiffCompareModal';
 
-export const TimelineView: React.FC<{ scopedProductId?: string }> = ({ scopedProductId }) => {
+export const TimelineView: React.FC<{
+  scopedProductId?: string;
+  scopedCategoryId?: string;
+}> = ({ scopedProductId, scopedCategoryId }) => {
   const { data, openProduct } = useWorkspace();
   const [productFilter, setProductFilter] = useState<string>(scopedProductId || 'all');
   const [search, setSearch] = useState('');
@@ -17,6 +20,7 @@ export const TimelineView: React.FC<{ scopedProductId?: string }> = ({ scopedPro
     const q = search.trim().toLowerCase();
     return data.timeline.filter((ev) => {
       if (activeProd !== 'all' && ev.productId !== activeProd) return false;
+      if (scopedCategoryId && ev.categoryId && ev.categoryId !== scopedCategoryId) return false;
       if (!q) return true;
       return (
         ev.title.toLowerCase().includes(q) ||
@@ -24,7 +28,7 @@ export const TimelineView: React.FC<{ scopedProductId?: string }> = ({ scopedPro
         (ev.detail || '').toLowerCase().includes(q)
       );
     });
-  }, [activeProd, data.timeline, search]);
+  }, [activeProd, data.timeline, scopedCategoryId, search]);
 
   return (
     <div className="space-y-4">

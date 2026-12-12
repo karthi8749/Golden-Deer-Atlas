@@ -114,11 +114,13 @@ export type CanvasNodeType =
 export interface CanvasNode {
   id: string;
   productId: string;
+  categoryId?: string;
   type: CanvasNodeType;
   title: string;
   body: string;
   x: number;
   y: number;
+  width?: number;
   color?: string;
   linkedEntryId?: string;
   linkedResourceId?: string;
@@ -131,10 +133,21 @@ export interface CanvasNode {
 export interface CanvasEdge {
   id: string;
   productId: string;
+  categoryId?: string;
   fromNodeId: string;
   toNodeId: string;
   label?: string;
   style?: 'solid' | 'dashed';
+  updatedAt: string;
+}
+
+export interface CanvasStroke {
+  id: string;
+  productId: string;
+  categoryId?: string;
+  points: Array<{ x: number; y: number }>;
+  color: string;
+  width: number;
   updatedAt: string;
 }
 
@@ -297,6 +310,7 @@ export interface WorkspaceData {
   entries: ResearchEntry[];
   canvasNodes: CanvasNode[];
   canvasEdges: CanvasEdge[];
+  canvasStrokes: CanvasStroke[];
   resources: SavedResource[];
   assets: MediaAsset[];
   contacts: TradeContact[];

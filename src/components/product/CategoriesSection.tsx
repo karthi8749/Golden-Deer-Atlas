@@ -2,15 +2,11 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
-  Bookmark,
-  Camera,
   CheckCircle2,
   Circle,
   Clock,
-  ExternalLink,
   FolderPlus,
   History,
-  Link2,
   Pencil,
   Plus,
   Trash2,
@@ -25,8 +21,12 @@ import {
 import { formatRelativeTime } from '../../utils/format';
 import { AssetPreview } from '../common/AssetPreview';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { ResourcesView } from '../views/ResourcesView';
+import { TimelineView } from '../views/TimelineView';
+import { VisualLibraryView } from '../views/VisualLibraryView';
 import { DiffCompareModal } from './DiffCompareModal';
 import { ResearchBoxEditor } from './ResearchBoxEditor';
+import { VisualCanvas } from './VisualCanvas';
 
 const SUGGESTED_CATEGORIES = [
   'Product Analysis',
@@ -42,12 +42,13 @@ const STATE_LABELS: Record<CategoryCompletionState, { label: string; bg: string;
   completed: { label: 'Completed', bg: 'rgba(21,128,61,0.14)', color: 'var(--gd-success)' },
 };
 
+type CategoryInnerTab = 'canvas' | 'notes' | 'media' | 'timeline';
+
 export const CategoriesSection: React.FC<{
   product: Product;
   selectedCategoryId?: string;
   onSelectCategory: (categoryId?: string) => void;
-  onQuickCaptureForCategory: (tab: 'note' | 'link' | 'image' | 'doc', categoryId?: string) => void;
-}> = ({ product, selectedCategoryId, onSelectCategory, onQuickCaptureForCategory }) => {
+}> = ({ product, selectedCategoryId, onSelectCategory }) => {
   const {
     data,
     addCategory,
@@ -58,6 +59,7 @@ export const CategoriesSection: React.FC<{
     notify,
   } = useWorkspace();
 
+  const [catTab, setCatTab] = useState<CategoryInnerTab>('canvas');
   const [showNewCat, setShowNewCat] = useState(false);
   const [newCatName, setNewCatName] = useState('');
   const [newCatDesc, setNewCatDesc] = useState('');
@@ -74,9 +76,6 @@ export const CategoriesSection: React.FC<{
     .sort((a, b) => a.order - b.order);
 
   const selectedCategory = categories.find((c) => c.id === selectedCategoryId);
-  const uncategorizedEntries = data.entries.filter(
-    (e) => e.productId === product.id && !e.categoryId,
-  );
 
   const handleCreateCategory = (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,353 +97,326 @@ export const CategoriesSection: React.FC<{
     setShowNewCat(false);
   };
 
-  // --- DRILLED-IN VIEW: INSIDE A SELECTED CATEGORY ---
+  // --- INSIDE A CATEGORY: Visual Canvas (Main!) · Notes · Links & Files · Timeline ---
   if (selectedCategory) {
     const catEntries = data.entries.filter(
       (e) => e.productId === product.id && e.categoryId === selectedCategory.id,
     );
-    const catLinks = data.resources.filter(
-      (r) => r.productId === product.id && r.categoryId === selectedCategory.id,
-    );
-    const catAssets = data.assets.filter(
-      (a) => a.productId === product.id && a.categoryId === selectedCategory.id,
-    );
+
+    const tabs: Array<{ id: CategoryInnerTab; label: string }> = [
+      { id: 'canvas', label: 'Visual Canvas' },
+      { id: 'notes', label: `Notes (${catEntries.length})` },
+      { id: 'media', label: 'Links & Files' },
+      { id: 'timeline', label: 'Timeline' },
+    ];
 
     return (
-      <div className="space-y-5">
-        {/* Clean Category Header */}
-        <div
-          className="rounded-2xl p-4 sm:p-5 border space-y-4"
-          style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-4">
+        {/* Clean Minimal Category Bar (NO bulky container box) */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
             <button
               type="button"
               onClick={() => onSelectCategory(undefined)}
               className="flex items-center gap-1.5 text-xs font-medium cursor-pointer hover:underline"
               style={{ color: 'var(--gd-muted)' }}
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-3.5 h-3.5" />
               <span>All Categories in {product.name}</span>
             </button>
+            <h2 className="text-lg sm:text-xl font-semibold truncate">{selectedCategory.name}</h2>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <select
-                value={selectedCategory.completionState}
-                onChange={(e) =>
-                  updateCategory(selectedCategory.id, {
-                    completionState: e.target.value as CategoryCompletionState,
-                  })
-                }
-                className="px-2.5 py-1.5 rounded-xl border bg-transparent font-medium cursor-pointer"
+          <div className="flex items-center gap-1.5 text-xs">
+            <select
+              value={selectedCategory.completionState}
+              onChange={(e) =>
+                updateCategory(selectedCategory.id, {
+                  completionState: e.target.value as CategoryCompletionState,
+                })
+              }
+              className="px-2.5 py-1.5 rounded-xl border bg-transparent font-medium cursor-pointer"
+              style={{ borderColor: 'var(--gd-border)' }}
+            >
+              <option value="not_started">Not Started</option>
+              <option value="in_progress">In Progress</option>
+              <option value="completed">Completed</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingCat(selectedCategory);
+                setNewCatName(selectedCategory.name);
+                setNewCatDesc(selectedCategory.description);
+                setShowNewCat(true);
+              }}
+              className="p-2 rounded-xl border cursor-pointer"
+              style={{ borderColor: 'var(--gd-border)' }}
+              title="Edit Category"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeletingCat(selectedCategory)}
+              className="p-2 rounded-xl border cursor-pointer hover:text-red-500"
+              style={{ borderColor: 'var(--gd-border)' }}
+              title="Delete Category"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Inline Edit Category Form if open */}
+        {showNewCat && editingCat && (
+          <form
+            onSubmit={handleCreateCategory}
+            className="rounded-2xl p-4 border space-y-3 text-xs"
+            style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-gold)' }}
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                required
+                value={newCatName}
+                onChange={(e) => setNewCatName(e.target.value)}
+                className="px-3 py-2 rounded-xl border bg-transparent"
                 style={{ borderColor: 'var(--gd-border)' }}
-              >
-                <option value="not_started">Not Started</option>
-                <option value="in_progress">In Progress</option>
-                <option value="completed">Completed</option>
-              </select>
-
+              />
+              <input
+                type="text"
+                placeholder="Short description (optional)"
+                value={newCatDesc}
+                onChange={(e) => setNewCatDesc(e.target.value)}
+                className="px-3 py-2 rounded-xl border bg-transparent"
+                style={{ borderColor: 'var(--gd-border)' }}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  setEditingCat(selectedCategory);
-                  setNewCatName(selectedCategory.name);
-                  setNewCatDesc(selectedCategory.description);
-                  setShowNewCat(true);
+                  setShowNewCat(false);
+                  setEditingCat(null);
                 }}
-                className="p-2 rounded-xl border cursor-pointer"
+                className="px-3 py-1.5 rounded-xl border cursor-pointer"
                 style={{ borderColor: 'var(--gd-border)' }}
-                title="Edit Category"
               >
-                <Pencil className="w-3.5 h-3.5" />
+                Cancel
               </button>
               <button
-                type="button"
-                onClick={() => setDeletingCat(selectedCategory)}
-                className="p-2 rounded-xl border cursor-pointer hover:text-red-500"
-                style={{ borderColor: 'var(--gd-border)' }}
-                title="Delete Category"
+                type="submit"
+                className="px-4 py-1.5 rounded-xl font-semibold cursor-pointer"
+                style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                Save
               </button>
             </div>
-          </div>
+          </form>
+        )}
 
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="space-y-1">
-              <h2 className="text-lg sm:text-xl font-semibold">{selectedCategory.name}</h2>
-              {selectedCategory.description && (
-                <p className="text-xs sm:text-sm" style={{ color: 'var(--gd-muted)' }}>
-                  {selectedCategory.description}
-                </p>
-              )}
-            </div>
+        {/* Minimal Sub-Tabs Directly Inside Category */}
+        <div
+          className="flex items-center gap-1.5 border-b pb-2 overflow-x-auto"
+          style={{ borderColor: 'var(--gd-border)' }}
+        >
+          {tabs.map((t) => {
+            const active = catTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setCatTab(t.id)}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap cursor-pointer transition-colors"
+                style={{
+                  backgroundColor: active ? '#C89B3C' : 'transparent',
+                  color: active ? '#0F1D36' : 'var(--gd-muted)',
+                  fontWeight: active ? 600 : 500,
+                }}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
 
-            <div className="flex flex-wrap gap-2 text-xs">
+        {/* 1. VISUAL CANVAS (MAIN!) */}
+        {catTab === 'canvas' && (
+          <VisualCanvas product={product} categoryId={selectedCategory.id} />
+        )}
+
+        {/* 2. NOTES & CUSTOM FIELDS */}
+        {catTab === 'notes' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
+                Structured notes, custom fields, and decision rationale for {selectedCategory.name}.
+              </p>
               <button
                 type="button"
                 onClick={() => {
                   setEditingEntry(null);
                   setBoxEditorOpen(true);
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-semibold cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
                 style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Add Research Box</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onQuickCaptureForCategory('link', selectedCategory.id)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl border cursor-pointer"
-                style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
-              >
-                <Link2 className="w-3.5 h-3.5" />
-                <span>Add Link</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onQuickCaptureForCategory('image', selectedCategory.id)}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl border cursor-pointer"
-                style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
-              >
-                <Camera className="w-3.5 h-3.5" />
-                <span>Add Image</span>
+                <span>Add Note</span>
               </button>
             </div>
-          </div>
-        </div>
 
-        {/* Research Boxes inside Selected Category */}
-        {catEntries.length === 0 ? (
-          <div
-            className="rounded-2xl p-8 border border-dashed text-center space-y-3"
-            style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
-          >
-            <div className="text-sm font-semibold">No research entries in "{selectedCategory.name}" yet</div>
-            <p className="text-xs max-w-md mx-auto" style={{ color: 'var(--gd-muted)' }}>
-              Add a flexible Research Box with your own custom fields, notes, decision rationale, saved links, and images.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingEntry(null);
-                setBoxEditorOpen(true);
-              }}
-              className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-              style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
-            >
-              + Add First Research Box
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {catEntries.map((entry) => {
-              const attachedLinks = data.resources.filter((r) => entry.linkedResourceIds.includes(r.id));
-              const attachedAssets = data.assets.filter((a) => entry.linkedAssetIds.includes(a.id));
-
-              return (
-                <div
-                  key={entry.id}
-                  className="rounded-2xl p-4 sm:p-5 border flex flex-col justify-between gap-4"
-                  style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-1">
-                        <span
-                          className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium capitalize"
-                          style={{ backgroundColor: 'var(--gd-brown-soft)', color: 'var(--gd-brown)' }}
-                        >
-                          {entry.entryType === 'box' ? 'Research Box' : entry.entryType}
-                        </span>
-                        <h3 className="text-sm sm:text-base font-semibold">{entry.title}</h3>
-                      </div>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => saveEntrySnapshot(entry.id)}
-                          className="p-1.5 rounded-lg border cursor-pointer hover:opacity-80"
-                          style={{ borderColor: 'var(--gd-border)' }}
-                          title="Save snapshot for Old vs New comparison"
-                        >
-                          <History className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingEntry(entry);
-                            setBoxEditorOpen(true);
-                          }}
-                          className="p-1.5 rounded-lg border cursor-pointer hover:opacity-80"
-                          style={{ borderColor: 'var(--gd-border)' }}
-                          title="Edit"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingEntry(entry)}
-                          className="p-1.5 rounded-lg border cursor-pointer hover:text-red-500"
-                          style={{ borderColor: 'var(--gd-border)' }}
-                          title="Delete"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {entry.content && (
-                      <p className="text-xs sm:text-sm whitespace-pre-line leading-relaxed" style={{ color: 'var(--gd-text)' }}>
-                        {entry.content}
-                      </p>
-                    )}
-
-                    {entry.decisionRationale && (
-                      <div
-                        className="rounded-xl p-3 text-xs border"
-                        style={{ backgroundColor: 'var(--gd-gold-soft)', borderColor: 'var(--gd-gold)' }}
-                      >
-                        <strong>Why I decided this:</strong> {entry.decisionRationale}
-                      </div>
-                    )}
-
-                    {/* User-defined custom key-value table */}
-                    {entry.customFields.length > 0 && (
-                      <div
-                        className="rounded-xl border divide-y overflow-hidden text-xs"
-                        style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
-                      >
-                        {entry.customFields.map((cf) => (
-                          <div key={cf.id} className="px-3 py-2 flex items-center justify-between gap-2">
-                            <span style={{ color: 'var(--gd-muted)' }}>{cf.label}</span>
-                            <span className="font-semibold text-right">{cf.value}</span>
+            {catEntries.length === 0 ? (
+              <div
+                className="rounded-2xl p-8 border border-dashed text-center space-y-2 text-xs"
+                style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+              >
+                <div className="text-sm font-semibold">No notes in "{selectedCategory.name}" yet</div>
+                <p style={{ color: 'var(--gd-muted)' }}>
+                  Add a note with custom fields or switch to Visual Canvas to sketch &amp; drop cards directly.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {catEntries.map((entry) => {
+                  const attachedAssets = data.assets.filter((a) => entry.linkedAssetIds.includes(a.id));
+                  return (
+                    <div
+                      key={entry.id}
+                      className="rounded-2xl p-4 border flex flex-col justify-between gap-3"
+                      style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span
+                              className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium capitalize"
+                              style={{ backgroundColor: 'var(--gd-brown-soft)', color: 'var(--gd-brown)' }}
+                            >
+                              {entry.entryType === 'box' ? 'Research' : entry.entryType}
+                            </span>
+                            <h3 className="text-sm sm:text-base font-semibold mt-1">{entry.title}</h3>
                           </div>
-                        ))}
-                      </div>
-                    )}
 
-                    {/* Attached Links */}
-                    {attachedLinks.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {attachedLinks.map((lnk) => (
-                          <a
-                            key={lnk.id}
-                            href={lnk.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs hover:underline"
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => saveEntrySnapshot(entry.id)}
+                              className="p-1.5 rounded-lg border cursor-pointer"
+                              style={{ borderColor: 'var(--gd-border)' }}
+                              title="Save snapshot"
+                            >
+                              <History className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingEntry(entry);
+                                setBoxEditorOpen(true);
+                              }}
+                              className="p-1.5 rounded-lg border cursor-pointer"
+                              style={{ borderColor: 'var(--gd-border)' }}
+                              title="Edit"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingEntry(entry)}
+                              className="p-1.5 rounded-lg border cursor-pointer hover:text-red-500"
+                              style={{ borderColor: 'var(--gd-border)' }}
+                              title="Delete"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {entry.content && (
+                          <p className="text-xs sm:text-sm whitespace-pre-line leading-relaxed">
+                            {entry.content}
+                          </p>
+                        )}
+
+                        {entry.decisionRationale && (
+                          <div
+                            className="rounded-xl p-2.5 text-xs border"
+                            style={{ backgroundColor: 'var(--gd-gold-soft)', borderColor: 'var(--gd-gold)' }}
+                          >
+                            <strong>Why:</strong> {entry.decisionRationale}
+                          </div>
+                        )}
+
+                        {entry.customFields.length > 0 && (
+                          <div
+                            className="rounded-xl border divide-y overflow-hidden text-xs"
                             style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
                           >
-                            <ExternalLink className="w-3 h-3" style={{ color: 'var(--gd-gold-strong)' }} />
-                            <span className="truncate max-w-[200px]">{lnk.title}</span>
-                          </a>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Attached Images */}
-                    {attachedAssets.length > 0 && (
-                      <div className="grid grid-cols-2 gap-2">
-                        {attachedAssets.map((ast) => (
-                          <div
-                            key={ast.id}
-                            className="rounded-xl overflow-hidden border"
-                            style={{ borderColor: 'var(--gd-border)' }}
-                          >
-                            <AssetPreview asset={ast} className="w-full h-24 object-cover" />
-                            <div className="px-2 py-1 text-[11px] truncate">{ast.title}</div>
+                            {entry.customFields.map((cf) => (
+                              <div key={cf.id} className="px-3 py-1.5 flex justify-between gap-2">
+                                <span style={{ color: 'var(--gd-muted)' }}>{cf.label}</span>
+                                <span className="font-semibold">{cf.value}</span>
+                              </div>
+                            ))}
                           </div>
-                        ))}
+                        )}
+
+                        {attachedAssets.length > 0 && (
+                          <div className="grid grid-cols-2 gap-2">
+                            {attachedAssets.map((ast) => (
+                              <div
+                                key={ast.id}
+                                className="rounded-xl overflow-hidden border"
+                                style={{ borderColor: 'var(--gd-border)' }}
+                              >
+                                <AssetPreview asset={ast} className="w-full h-20 object-cover" />
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
 
-                  {/* Footer */}
-                  <div
-                    className="pt-3 border-t flex flex-wrap items-center justify-between gap-2 text-xs"
-                    style={{ borderColor: 'var(--gd-border)', color: 'var(--gd-muted)' }}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>Updated {formatRelativeTime(entry.updatedAt)}</span>
-                      {entry.revisions.length > 0 && <span>· {entry.revisions.length} versions</span>}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setDiffEntry(entry)}
-                      className="flex items-center gap-1 font-semibold cursor-pointer"
-                      style={{ color: 'var(--gd-gold-strong)' }}
-                    >
-                      <ArrowLeftRight className="w-3.5 h-3.5" />
-                      <span>Compare Old vs New</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Category-specific Saved Links & Media Summary */}
-        {(catLinks.length > 0 || catAssets.length > 0) && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {catLinks.length > 0 && (
-              <div
-                className="rounded-2xl p-4 border space-y-2.5"
-                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-              >
-                <div className="text-sm font-semibold">Saved Links in {selectedCategory.name}</div>
-                <div className="space-y-2 text-xs">
-                  {catLinks.map((lnk) => (
-                    <a
-                      key={lnk.id}
-                      href={lnk.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="block p-2.5 rounded-xl border hover:opacity-90"
-                      style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
-                    >
-                      <div className="flex items-center justify-between gap-2 font-medium">
-                        <span className="truncate">{lnk.title}</span>
-                        <ExternalLink className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--gd-gold-strong)' }} />
+                      <div
+                        className="pt-2.5 border-t flex items-center justify-between text-xs"
+                        style={{ borderColor: 'var(--gd-border)', color: 'var(--gd-muted)' }}
+                      >
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-3 h-3" /> {formatRelativeTime(entry.updatedAt)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setDiffEntry(entry)}
+                          className="flex items-center gap-1 font-semibold cursor-pointer"
+                          style={{ color: 'var(--gd-gold-strong)' }}
+                        >
+                          <ArrowLeftRight className="w-3.5 h-3.5" />
+                          <span>Compare Old vs New</span>
+                        </button>
                       </div>
-                      {lnk.takeaway && (
-                        <div className="mt-1" style={{ color: 'var(--gd-muted)' }}>
-                          {lnk.takeaway}
-                        </div>
-                      )}
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {catAssets.length > 0 && (
-              <div
-                className="rounded-2xl p-4 border space-y-2.5"
-                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-              >
-                <div className="text-sm font-semibold">Images &amp; Docs in {selectedCategory.name}</div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {catAssets.map((ast) => (
-                    <div
-                      key={ast.id}
-                      className="rounded-xl overflow-hidden border"
-                      style={{ borderColor: 'var(--gd-border)' }}
-                    >
-                      <AssetPreview asset={ast} className="w-full h-28 object-cover" />
-                      <div className="p-2 text-xs truncate font-medium">{ast.title}</div>
                     </div>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
             )}
           </div>
         )}
 
-        {/* Modals */}
+        {/* 3. LINKS & FILES */}
+        {catTab === 'media' && (
+          <div className="space-y-6">
+            <ResourcesView scopedProductId={product.id} scopedCategoryId={selectedCategory.id} />
+            <div className="border-t pt-5" style={{ borderColor: 'var(--gd-border)' }}>
+              <VisualLibraryView scopedProductId={product.id} scopedCategoryId={selectedCategory.id} />
+            </div>
+          </div>
+        )}
+
+        {/* 4. TIMELINE */}
+        {catTab === 'timeline' && (
+          <TimelineView scopedProductId={product.id} scopedCategoryId={selectedCategory.id} />
+        )}
+
         <ResearchBoxEditor
           open={boxEditorOpen}
           productId={product.id}
@@ -458,8 +430,8 @@ export const CategoriesSection: React.FC<{
         <DiffCompareModal open={Boolean(diffEntry)} entry={diffEntry} onClose={() => setDiffEntry(null)} />
         <ConfirmModal
           open={Boolean(deletingEntry)}
-          title="Delete Research Box?"
-          message={`Delete "${deletingEntry?.title}"? This cannot be undone.`}
+          title="Delete Note?"
+          message={`Delete "${deletingEntry?.title}"?`}
           confirmLabel="Delete"
           onCancel={() => setDeletingEntry(null)}
           onConfirm={() => {
@@ -470,7 +442,7 @@ export const CategoriesSection: React.FC<{
         <ConfirmModal
           open={Boolean(deletingCat)}
           title="Delete Category?"
-          message={`Delete "${deletingCat?.name}"? Entries inside will be kept as uncategorized under ${product.name}.`}
+          message={`Delete "${deletingCat?.name}"?`}
           confirmLabel="Delete Category"
           onCancel={() => setDeletingCat(null)}
           onConfirm={() => {
@@ -485,13 +457,12 @@ export const CategoriesSection: React.FC<{
 
   // --- CATEGORY LIST VIEW INSIDE PRODUCT ---
   return (
-    <div className="space-y-5">
-      {/* Header + Add Category */}
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base sm:text-lg font-semibold">Research Categories in {product.name}</h2>
+          <h2 className="text-base sm:text-lg font-semibold">Categories</h2>
           <p className="text-xs" style={{ color: 'var(--gd-muted)' }}>
-            Select a category to view or add research data, or create your own categories from scratch.
+            Select a category to open its Visual Canvas, Notes, Links &amp; Timeline.
           </p>
         </div>
 
@@ -511,22 +482,19 @@ export const CategoriesSection: React.FC<{
         </button>
       </div>
 
-      {/* Inline Add/Edit Category Form */}
-      {showNewCat && (
+      {showNewCat && !editingCat && (
         <form
           onSubmit={handleCreateCategory}
           className="rounded-2xl p-4 border space-y-3 text-xs"
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-gold)' }}
         >
-          <div className="font-semibold text-sm">
-            {editingCat ? `Edit "${editingCat.name}"` : `Add Category to ${product.name}`}
-          </div>
+          <div className="font-semibold text-sm">Add Category to {product.name}</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               type="text"
               required
               autoFocus
-              placeholder="Category name (e.g. Supplier Research, Quality Lab Tests...)"
+              placeholder="Category name (e.g. Supplier Research, Specs...)"
               value={newCatName}
               onChange={(e) => setNewCatName(e.target.value)}
               className="px-3 py-2 rounded-xl border bg-transparent"
@@ -544,10 +512,7 @@ export const CategoriesSection: React.FC<{
           <div className="flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => {
-                setShowNewCat(false);
-                setEditingCat(null);
-              }}
+              onClick={() => setShowNewCat(false)}
               className="px-3 py-1.5 rounded-xl border cursor-pointer"
               style={{ borderColor: 'var(--gd-border)' }}
             >
@@ -558,21 +523,18 @@ export const CategoriesSection: React.FC<{
               className="px-4 py-1.5 rounded-xl font-semibold cursor-pointer"
               style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
             >
-              {editingCat ? 'Update' : 'Create Category'}
+              Create
             </button>
           </div>
         </form>
       )}
 
-      {/* Optional Category Suggestions (Only uncreated ones, never forced!) */}
       {SUGGESTED_CATEGORIES.some((s) => !categories.some((c) => c.name.toLowerCase() === s.toLowerCase())) && (
         <div
-          className="rounded-xl p-3 border flex flex-wrap items-center gap-2 text-xs"
+          className="rounded-xl p-2.5 border flex flex-wrap items-center gap-1.5 text-xs"
           style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
         >
-          <span style={{ color: 'var(--gd-muted)' }}>
-            Optional suggestions (click only if you want to add):
-          </span>
+          <span style={{ color: 'var(--gd-muted)' }}>Optional ideas:</span>
           {SUGGESTED_CATEGORIES.filter(
             (s) => !categories.some((c) => c.name.toLowerCase() === s.toLowerCase()),
           ).map((sug) => (
@@ -592,33 +554,31 @@ export const CategoriesSection: React.FC<{
         </div>
       )}
 
-      {/* Category Cards Grid */}
       {categories.length === 0 ? (
         <div
           className="rounded-2xl p-8 border border-dashed text-center space-y-2"
           style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
         >
-          <div className="text-sm font-semibold">No categories created yet for {product.name}</div>
+          <div className="text-sm font-semibold">No categories yet in {product.name}</div>
           <p className="text-xs max-w-md mx-auto" style={{ color: 'var(--gd-muted)' }}>
-            Golden Deer Atlas never forces default templates. Click <strong>+ New Category</strong> above to create your own structure, or pick an optional suggestion chip.
+            Golden Deer Atlas never forces templates. Click <strong>+ New Category</strong> above or pick an optional suggestion.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {categories.map((cat) => {
             const entryCount = data.entries.filter((e) => e.categoryId === cat.id).length;
-            const linkCount = data.resources.filter((r) => r.categoryId === cat.id).length;
-            const assetCount = data.assets.filter((a) => a.categoryId === cat.id).length;
+            const nodeCount = data.canvasNodes.filter((n) => n.categoryId === cat.id).length;
             const badge = STATE_LABELS[cat.completionState];
 
             return (
               <div
                 key={cat.id}
                 onClick={() => onSelectCategory(cat.id)}
-                className="rounded-2xl p-4 sm:p-5 border cursor-pointer transition-all hover:shadow-md flex flex-col justify-between gap-4"
+                className="rounded-2xl p-4 border cursor-pointer transition-all hover:shadow-md flex flex-col justify-between gap-3"
                 style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
               >
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
@@ -644,11 +604,11 @@ export const CategoriesSection: React.FC<{
                 </div>
 
                 <div
-                  className="pt-3 border-t flex items-center justify-between text-xs"
+                  className="pt-2.5 border-t flex items-center justify-between text-xs"
                   style={{ borderColor: 'var(--gd-border)', color: 'var(--gd-muted)' }}
                 >
                   <span>
-                    {entryCount} {entryCount === 1 ? 'entry' : 'entries'} · {linkCount} links · {assetCount} files
+                    {nodeCount} canvas cards · {entryCount} notes
                   </span>
                   <span className="font-semibold" style={{ color: 'var(--gd-gold-strong)' }}>
                     Open →
@@ -659,66 +619,6 @@ export const CategoriesSection: React.FC<{
           })}
         </div>
       )}
-
-      {/* Uncategorized Notes/Boxes under Product */}
-      {uncategorizedEntries.length > 0 && (
-        <div className="space-y-3 pt-2">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold flex items-center gap-1.5">
-              <Bookmark className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
-              <span>General Notes in {product.name} (not inside a category)</span>
-            </h3>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingEntry(null);
-                setBoxEditorOpen(true);
-              }}
-              className="text-xs font-semibold cursor-pointer"
-              style={{ color: 'var(--gd-gold-strong)' }}
-            >
-              + Add General Note
-            </button>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {uncategorizedEntries.map((entry) => (
-              <div
-                key={entry.id}
-                className="rounded-xl p-4 border flex items-start justify-between gap-3"
-                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="text-sm font-semibold truncate">{entry.title}</div>
-                  <p className="text-xs line-clamp-2" style={{ color: 'var(--gd-muted)' }}>
-                    {entry.content}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingEntry(entry);
-                    setBoxEditorOpen(true);
-                  }}
-                  className="p-1.5 rounded-lg border shrink-0 cursor-pointer"
-                  style={{ borderColor: 'var(--gd-border)' }}
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <ResearchBoxEditor
-        open={boxEditorOpen}
-        productId={product.id}
-        editingEntry={editingEntry}
-        onClose={() => {
-          setBoxEditorOpen(false);
-          setEditingEntry(null);
-        }}
-      />
     </div>
   );
 };
