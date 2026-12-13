@@ -26,6 +26,7 @@ import {
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { NavSection } from '../../types/workspace';
 import { BrandLogo } from '../common/BrandLogo';
+import { SidebarPatternBackdrop } from '../common/SidebarPatternBackdrop';
 
 interface NavItem {
   id: NavSection;
@@ -108,7 +109,7 @@ export const AppShell: React.FC<{
     >
       {/* Desktop Slide-In / Slide-Out Sidebar — Stretches full height edge-to-edge */}
       <aside
-        className={`hidden md:flex flex-col justify-between shrink-0 h-screen transition-all duration-200 overflow-hidden ${
+        className={`relative hidden md:flex flex-col justify-between shrink-0 h-screen transition-all duration-200 overflow-hidden ${
           sidebarClosed ? 'w-0 border-r-0 opacity-0 pointer-events-none' : 'w-60 border-r opacity-100'
         }`}
         style={{
@@ -117,7 +118,8 @@ export const AppShell: React.FC<{
           color: '#E2E8F0',
         }}
       >
-        <div className="flex flex-col min-h-0 flex-1 w-60">
+        <SidebarPatternBackdrop />
+        <div className="relative z-10 flex flex-col min-h-0 flex-1 w-60">
           {/* Large Unique Centered Golden Deer Crest */}
           <div className="px-4 pt-4 pb-3 border-b border-white/10">
             <button
@@ -399,10 +401,12 @@ export const AppShell: React.FC<{
         <div className="md:hidden fixed inset-0 z-50 flex">
           <div className="flex-1 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
           <div
-            className="w-72 max-w-[85vw] h-full overflow-y-auto p-4 flex flex-col justify-between"
+            className="relative w-72 max-w-[85vw] h-full overflow-hidden flex flex-col justify-between"
             style={{ backgroundColor: '#0F1D36', color: '#E2E8F0' }}
           >
-            <div className="space-y-4">
+            <SidebarPatternBackdrop />
+            <div className="relative z-10 flex-1 overflow-y-auto p-4 flex flex-col justify-between">
+              <div className="space-y-4">
               <div className="flex items-start justify-between gap-3 pb-3 border-b border-white/10">
                 <div className="flex flex-col items-center flex-1 gap-1.5 pt-1">
                   <img
@@ -447,6 +451,7 @@ export const AppShell: React.FC<{
                     </button>
                   );
                 })}
+              </div>
               </div>
             </div>
           </div>
