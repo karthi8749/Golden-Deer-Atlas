@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { WorkspaceProvider, useWorkspace } from './context/WorkspaceContext';
+import { GoldenDeerLoader } from './components/common/GoldenDeerLoader';
 import { AppShell } from './components/layout/AppShell';
 import { GitHubSyncModal } from './components/layout/GitHubSyncModal';
 import { GlobalSearchModal } from './components/layout/GlobalSearchModal';
@@ -28,6 +29,12 @@ const GoldenDeerRouter: React.FC = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [bootSplashDone, setBootSplashDone] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setBootSplashDone(true), 650);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const openQuick = (tab: QuickCaptureTab = 'note', productId?: string, categoryId?: string) => {
     setQuickTab(tab);
@@ -36,18 +43,17 @@ const GoldenDeerRouter: React.FC = () => {
     setQuickOpen(true);
   };
 
-  if (!hydrated) {
+  if (!hydrated || !bootSplashDone) {
     return (
       <div
-        className="min-h-screen flex flex-col items-center justify-center gap-3"
+        className="min-h-screen flex flex-col items-center justify-center p-6"
         style={{ backgroundColor: 'var(--gd-bg)', color: 'var(--gd-text)' }}
       >
-        <div className="p-2">
-          <img src="./deer-logo.png" alt="Golden Deer Atlas" className="h-24 w-24 object-contain" />
-        </div>
-        <div className="text-xs font-medium" style={{ color: 'var(--gd-muted)' }}>
-          Loading Golden Deer Atlas workspace...
-        </div>
+        <GoldenDeerLoader
+          size={168}
+          label="Golden Deer Atlas"
+          sublabel="Loading workspace"
+        />
       </div>
     );
   }

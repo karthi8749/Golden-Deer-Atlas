@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { formatDateTime } from '../../utils/format';
+import { GoldenDeerLoader } from '../common/GoldenDeerLoader';
 
 export const GitHubSyncModal: React.FC<{ open: boolean; onClose: () => void }> = ({
   open,
@@ -119,6 +120,22 @@ export const GitHubSyncModal: React.FC<{ open: boolean; onClose: () => void }> =
         </div>
 
         <div className="p-5 space-y-4 overflow-y-auto">
+          {syncing && (
+            <div
+              className="rounded-2xl p-3.5 border flex items-center gap-3 text-xs"
+              style={{ backgroundColor: 'var(--gd-gold-soft)', borderColor: 'var(--gd-gold)' }}
+            >
+              <GoldenDeerLoader size={56} compact />
+              <div>
+                <div className="font-semibold" style={{ color: 'var(--gd-gold-strong)' }}>
+                  Syncing with GitHub...
+                </div>
+                <div style={{ color: 'var(--gd-muted)' }}>
+                  Merging notes, links, canvas boards, and media files.
+                </div>
+              </div>
+            </div>
+          )}
           {errorMsg && (
             <div className="rounded-xl p-3 text-xs border border-red-500/40 bg-red-500/10 text-red-500">
               {errorMsg}

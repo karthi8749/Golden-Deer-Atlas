@@ -307,9 +307,15 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   }, []);
 
-  // Apply theme attribute to document root
+  // Apply theme attribute to document root & cache for zero-flash splash
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', data.settings.theme || 'light');
+    const theme = data.settings.theme || 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('golden_deer_theme_v1', theme);
+    } catch {
+      // ignore
+    }
   }, [data.settings.theme]);
 
   // Listen to browser hash back/forward navigation
