@@ -283,6 +283,7 @@ export const AppShell: React.FC<{
 
               <button
                 type="button"
+                data-tour="topbar-sync"
                 onClick={onOpenSync}
                 className="relative flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors"
                 style={{

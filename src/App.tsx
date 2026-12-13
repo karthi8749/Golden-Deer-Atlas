@@ -4,7 +4,7 @@ import { AppShell } from './components/layout/AppShell';
 import { GitHubSyncModal } from './components/layout/GitHubSyncModal';
 import { GlobalSearchModal } from './components/layout/GlobalSearchModal';
 import { QuickCaptureModal, QuickCaptureTab } from './components/layout/QuickCaptureModal';
-import { WalkthroughModal } from './components/layout/WalkthroughModal';
+import { PageTourOverlay } from './components/layout/PageTourOverlay';
 import { ContactsView } from './components/views/ContactsView';
 import { DashboardView } from './components/views/DashboardView';
 import { ExportKnowledgeView } from './components/views/ExportKnowledgeView';
@@ -92,7 +92,7 @@ const GoldenDeerRouter: React.FC = () => {
       />
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <GitHubSyncModal open={syncOpen} onClose={() => setSyncOpen(false)} />
-      <WalkthroughModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <PageTourOverlay open={guideOpen} route={route} onClose={() => setGuideOpen(false)} />
     </>
   );
 };

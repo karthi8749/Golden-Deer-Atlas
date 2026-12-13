@@ -101,6 +101,7 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
           </p>
           <button
             type="button"
+            data-tour="set-theme"
             onClick={toggleTheme}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl border font-semibold cursor-pointer"
             style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
@@ -131,6 +132,7 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
           </p>
           <button
             type="button"
+            data-tour="set-sync"
             onClick={onOpenSync}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold cursor-pointer"
             style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
@@ -147,7 +149,7 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
         style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
       >
         <h3 className="text-sm font-semibold">Backup, Sample Data &amp; Reset</h3>
-        <div className="flex flex-wrap gap-2.5">
+        <div data-tour="set-backup" className="flex flex-wrap gap-2.5">
           <button
             type="button"
             onClick={exportBackupJson}

@@ -113,7 +113,7 @@ export const ProductWorkspaceView: React.FC<{
             <div className="text-xs font-semibold" style={{ color: 'var(--gd-muted)' }}>
               {product.name} Workspace Tools
             </div>
-            <div className="flex flex-wrap gap-2 text-xs">
+            <div data-tour="prod-tools" className="flex flex-wrap gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => openProduct(product.id, 'canvas')}

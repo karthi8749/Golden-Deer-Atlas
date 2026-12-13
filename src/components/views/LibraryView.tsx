@@ -73,6 +73,7 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
           )}
           <button
             type="button"
+            data-tour="lib-add"
             onClick={() => {
               setEditingEntry(null);
               setEditorOpen(true);
@@ -87,7 +88,7 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap gap-2 text-xs">
+      <div data-tour="lib-search" className="flex flex-wrap gap-2 text-xs">
         <div
           className="flex items-center gap-2 px-3 py-2 rounded-xl border flex-1 min-w-[200px]"
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
@@ -144,7 +145,7 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
         </div>
       ) : (
         <div className="space-y-3">
-          {list.map((e) => {
+          {list.map((e, idx) => {
             const prod = data.products.find((p) => p.id === e.productId);
             const cat = data.categories.find((c) => c.id === e.categoryId);
             const checkedForPair = selectedForCompare.includes(e.id);
@@ -174,7 +175,11 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <label className="flex items-center gap-1 px-2.5 py-1 rounded-lg border cursor-pointer" style={{ borderColor: 'var(--gd-border)' }}>
+                    <label
+                      data-tour={idx === 0 ? 'lib-compare-check' : undefined}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg border cursor-pointer"
+                      style={{ borderColor: 'var(--gd-border)' }}
+                    >
                       <input
                         type="checkbox"
                         checked={checkedForPair}

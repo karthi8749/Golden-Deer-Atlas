@@ -5,8 +5,11 @@ import {
   CheckCircle2,
   Circle,
   Clock,
+  ExternalLink,
+  FileText,
   FolderPlus,
   History,
+  Link2,
   Pencil,
   Plus,
   Trash2,
@@ -14,6 +17,7 @@ import {
 import { useWorkspace } from '../../context/WorkspaceContext';
 import {
   CategoryCompletionState,
+  MediaAsset,
   Product,
   ResearchCategory,
   ResearchEntry,
@@ -56,8 +60,18 @@ export const CategoriesSection: React.FC<{
     deleteCategory,
     deleteEntry,
     saveEntrySnapshot,
+    getAssetBlobUrl,
     notify,
   } = useWorkspace();
+
+  const openOrDownloadAsset = async (asset: MediaAsset) => {
+    const url = await getAssetBlobUrl(asset.id);
+    if (!url) {
+      notify('File not cached locally yet — try Sync / Refresh from GitHub.', 'info');
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
 
   const [catTab, setCatTab] = useState<CategoryInnerTab>('notes');
   const [showNewCat, setShowNewCat] = useState(false);
@@ -234,6 +248,13 @@ export const CategoriesSection: React.FC<{
               <button
                 key={t.id}
                 type="button"
+                data-tour={
+                  t.id === 'notes'
+                    ? 'cat-tab-notes'
+                    : t.id === 'canvas'
+                      ? 'cat-tab-canvas'
+                      : undefined
+                }
                 onClick={() => setCatTab(t.id)}
                 className="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 style={{
@@ -255,6 +276,7 @@ export const CategoriesSection: React.FC<{
               <h3 className="text-sm font-semibold">Notes</h3>
               <button
                 type="button"
+                data-tour="cat-notes-add"
                 onClick={() => {
                   setEditingEntry(null);
                   setBoxEditorOpen(true);
@@ -276,8 +298,13 @@ export const CategoriesSection: React.FC<{
               </div>
             ) : (
               <div className={`grid grid-cols-1 gap-4 ${catEntries.length > 1 ? 'lg:grid-cols-2' : ''}`}>
-                {catEntries.map((entry) => {
+                {catEntries.map((entry, idx) => {
                   const attachedAssets = data.assets.filter((a) => entry.linkedAssetIds.includes(a.id));
+                  const attachedResources = data.resources.filter((r) =>
+                    entry.linkedResourceIds.includes(r.id),
+                  );
+                  const imageAssets = attachedAssets.filter((a) => a.kind === 'image');
+                  const fileAssets = attachedAssets.filter((a) => a.kind !== 'image');
                   return (
                     <div
                       key={entry.id}
@@ -359,16 +386,65 @@ export const CategoriesSection: React.FC<{
                           </div>
                         )}
 
-                        {attachedAssets.length > 0 && (
-                          <div className="grid grid-cols-2 gap-2">
-                            {attachedAssets.map((ast) => (
-                              <div
-                                key={ast.id}
-                                className="rounded-xl overflow-hidden border"
-                                style={{ borderColor: 'var(--gd-border)' }}
+                        {attachedResources.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {attachedResources.map((res) => (
+                              <a
+                                key={res.id}
+                                href={res.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs hover:underline max-w-full"
+                                style={{
+                                  backgroundColor: 'var(--gd-subtle)',
+                                  borderColor: 'var(--gd-border)',
+                                  color: 'var(--gd-gold-strong)',
+                                }}
+                                title={res.url}
                               >
-                                <AssetPreview asset={ast} className="w-full h-20 object-cover" />
-                              </div>
+                                <Link2 className="w-3 h-3 shrink-0" />
+                                <span className="truncate max-w-[220px]">{res.title}</span>
+                                <ExternalLink className="w-3 h-3 shrink-0 opacity-75" />
+                              </a>
+                            ))}
+                          </div>
+                        )}
+
+                        {imageAssets.length > 0 && (
+                          <div className="grid grid-cols-2 gap-2">
+                            {imageAssets.map((ast) => (
+                              <button
+                                key={ast.id}
+                                type="button"
+                                onClick={() => void openOrDownloadAsset(ast)}
+                                className="rounded-xl overflow-hidden border cursor-pointer hover:opacity-90 text-left"
+                                style={{ borderColor: 'var(--gd-border)' }}
+                                title={`Open ${ast.filename}`}
+                              >
+                                <AssetPreview asset={ast} className="w-full h-24 object-cover" />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {fileAssets.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {fileAssets.map((ast) => (
+                              <button
+                                key={ast.id}
+                                type="button"
+                                onClick={() => void openOrDownloadAsset(ast)}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer hover:opacity-85 max-w-full"
+                                style={{
+                                  backgroundColor: 'var(--gd-subtle)',
+                                  borderColor: 'var(--gd-border)',
+                                }}
+                                title={`Open ${ast.filename}`}
+                              >
+                                <FileText className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--gd-gold)' }} />
+                                <span className="truncate max-w-[210px] font-medium">{ast.filename}</span>
+                              </button>
                             ))}
                           </div>
                         )}
@@ -383,6 +459,7 @@ export const CategoriesSection: React.FC<{
                         </span>
                         <button
                           type="button"
+                          data-tour={idx === 0 ? 'cat-note-compare' : undefined}
                           onClick={() => setDiffEntry(entry)}
                           className="flex items-center gap-1 font-semibold cursor-pointer whitespace-nowrap"
                           style={{ color: 'var(--gd-gold-strong)' }}
@@ -465,6 +542,7 @@ export const CategoriesSection: React.FC<{
 
         <button
           type="button"
+          data-tour="cat-new"
           onClick={() => {
             setEditingCat(null);
             setNewCatName('');
@@ -559,7 +637,7 @@ export const CategoriesSection: React.FC<{
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {categories.map((cat) => {
+          {categories.map((cat, idx) => {
             const entryCount = data.entries.filter((e) => e.categoryId === cat.id).length;
             const nodeCount = data.canvasNodes.filter((n) => n.categoryId === cat.id).length;
             const badge = STATE_LABELS[cat.completionState];
@@ -567,6 +645,7 @@ export const CategoriesSection: React.FC<{
             return (
               <div
                 key={cat.id}
+                data-tour={idx === 0 ? 'cat-card' : undefined}
                 onClick={() => onSelectCategory(cat.id)}
                 className="rounded-2xl p-4 border cursor-pointer transition-all hover:shadow-md flex flex-col justify-between gap-3"
                 style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}

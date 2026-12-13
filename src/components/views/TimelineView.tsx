@@ -34,7 +34,7 @@ export const TimelineView: React.FC<{
     <div className="space-y-4">
       <h2 className="text-base sm:text-lg font-semibold">Research Timeline</h2>
 
-      <div className="flex flex-wrap gap-2 text-xs">
+      <div data-tour="tl-search" className="flex flex-wrap gap-2 text-xs">
         <div
           className="flex items-center gap-2 px-3 py-2 rounded-xl border flex-1 min-w-[200px]"
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
@@ -121,6 +121,7 @@ export const TimelineView: React.FC<{
                     {relatedEntry.revisions.length > 0 && (
                       <button
                         type="button"
+                        data-tour="tl-compare"
                         onClick={() => setDiffEntry(relatedEntry)}
                         className="flex items-center gap-1 px-3 py-1.5 rounded-xl border font-medium cursor-pointer"
                         style={{ borderColor: 'var(--gd-gold)', color: 'var(--gd-gold-strong)' }}

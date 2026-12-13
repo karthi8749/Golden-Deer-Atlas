@@ -130,6 +130,7 @@ export const ContactsView: React.FC<{
         <h2 className="text-base sm:text-lg font-semibold">{heading}</h2>
         <button
           type="button"
+          data-tour="cnt-add"
           onClick={() => openEditor()}
           className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
@@ -140,7 +141,7 @@ export const ContactsView: React.FC<{
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
+      <div data-tour="cnt-search" className="flex flex-wrap items-center gap-2 text-xs">
         <div
           className="flex items-center gap-2 px-3 py-2 rounded-xl border flex-1 min-w-[200px]"
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}

@@ -97,6 +97,7 @@ export const VisualLibraryView: React.FC<{
         <h2 className="text-base sm:text-lg font-semibold">Images &amp; Documents</h2>
 
         <label
+          data-tour="vis-upload"
           className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
         >
@@ -135,7 +136,7 @@ export const VisualLibraryView: React.FC<{
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
+      <div data-tour="vis-filters" className="flex flex-wrap items-center gap-2 text-xs">
         <div
           className="flex items-center gap-2 px-3 py-2 rounded-xl border flex-1 min-w-[200px]"
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}

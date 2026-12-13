@@ -80,6 +80,7 @@ export const ProductFinancials: React.FC<{ product?: Product }> = ({ product }) 
         </p>
         <button
           type="button"
+          data-tour="fin-new"
           onClick={handleNewScenario}
           className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
@@ -137,6 +138,7 @@ export const ProductFinancials: React.FC<{ product?: Product }> = ({ product }) 
 
         <button
           type="button"
+          data-tour="fin-new"
           onClick={handleNewScenario}
           className="flex items-center gap-1 px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
@@ -147,7 +149,7 @@ export const ProductFinancials: React.FC<{ product?: Product }> = ({ product }) 
       </div>
 
       {/* Live Output Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div data-tour="fin-summary" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-2xl p-4 border" style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}>
           <div style={{ color: 'var(--gd-muted)' }}>Cost / {active.unitLabel}</div>
           <div className="text-lg font-semibold mt-1">{formatCurrency(metrics.costPerUnit, active.currency)}</div>
@@ -306,6 +308,7 @@ export const ProductFinancials: React.FC<{ product?: Product }> = ({ product }) 
             </div>
             <button
               type="button"
+              data-tour="fin-add-cost"
               onClick={() => addCostRow('', 'per_unit')}
               className="flex items-center gap-1 px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
               style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}

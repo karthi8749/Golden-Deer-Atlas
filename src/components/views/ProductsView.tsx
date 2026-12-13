@@ -36,6 +36,7 @@ export const ProductsView: React.FC = () => {
 
         <button
           type="button"
+          data-tour="prod-add"
           onClick={() => {
             setEditing(null);
             setFormOpen(true);
@@ -49,7 +50,7 @@ export const ProductsView: React.FC = () => {
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
+      <div data-tour="prod-search" className="flex flex-wrap items-center gap-2 text-xs">
         <div
           className="flex items-center gap-2 px-3 py-2 rounded-xl border flex-1 min-w-[200px]"
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
@@ -92,7 +93,7 @@ export const ProductsView: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {list.map((prod) => {
+          {list.map((prod, idx) => {
             const cover = prod.coverAssetId
               ? data.assets.find((a) => a.id === prod.coverAssetId)
               : undefined;
@@ -151,6 +152,7 @@ export const ProductsView: React.FC = () => {
                 >
                   <button
                     type="button"
+                    data-tour={idx === 0 ? 'prod-open' : undefined}
                     onClick={() => openProduct(prod.id, 'categories')}
                     className="font-semibold cursor-pointer"
                     style={{ color: 'var(--gd-gold-strong)' }}

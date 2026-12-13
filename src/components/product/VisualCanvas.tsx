@@ -601,40 +601,42 @@ export const VisualCanvas: React.FC<{
             <span>Move</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setTool(tool === 'draw' ? 'move' : 'draw');
-              setEditingId(null);
-            }}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-medium cursor-pointer whitespace-nowrap shrink-0"
-            style={{
-              backgroundColor: tool === 'draw' ? 'var(--gd-navy)' : 'transparent',
-              borderColor: tool === 'draw' ? 'var(--gd-navy)' : 'var(--gd-border)',
-              color: tool === 'draw' ? '#FFFFFF' : 'var(--gd-text)',
-            }}
-          >
-            <PenTool className="w-3.5 h-3.5" />
-            <span>Draw</span>
-          </button>
+          <div data-tour="canvas-draw" className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setTool(tool === 'draw' ? 'move' : 'draw');
+                setEditingId(null);
+              }}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-medium cursor-pointer whitespace-nowrap shrink-0"
+              style={{
+                backgroundColor: tool === 'draw' ? 'var(--gd-navy)' : 'transparent',
+                borderColor: tool === 'draw' ? 'var(--gd-navy)' : 'var(--gd-border)',
+                color: tool === 'draw' ? '#FFFFFF' : 'var(--gd-text)',
+              }}
+            >
+              <PenTool className="w-3.5 h-3.5" />
+              <span>Draw</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setTool(tool === 'arrow' ? 'move' : 'arrow');
-              setEditingId(null);
-            }}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-medium cursor-pointer whitespace-nowrap shrink-0"
-            style={{
-              backgroundColor: tool === 'arrow' ? 'var(--gd-navy)' : 'transparent',
-              borderColor: tool === 'arrow' ? 'var(--gd-navy)' : 'var(--gd-border)',
-              color: tool === 'arrow' ? '#FFFFFF' : 'var(--gd-text)',
-            }}
-            title="Drag anywhere on canvas to draw a straight arrow"
-          >
-            <ArrowUpRight className="w-3.5 h-3.5" />
-            <span>Arrow</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTool(tool === 'arrow' ? 'move' : 'arrow');
+                setEditingId(null);
+              }}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-medium cursor-pointer whitespace-nowrap shrink-0"
+              style={{
+                backgroundColor: tool === 'arrow' ? 'var(--gd-navy)' : 'transparent',
+                borderColor: tool === 'arrow' ? 'var(--gd-navy)' : 'var(--gd-border)',
+                color: tool === 'arrow' ? '#FFFFFF' : 'var(--gd-text)',
+              }}
+              title="Drag anywhere on canvas to draw a straight arrow"
+            >
+              <ArrowUpRight className="w-3.5 h-3.5" />
+              <span>Arrow</span>
+            </button>
+          </div>
 
           {(tool === 'draw' || tool === 'arrow') && (
             <div className="flex items-center gap-1 px-1 shrink-0">
@@ -673,6 +675,7 @@ export const VisualCanvas: React.FC<{
 
           <button
             type="button"
+            data-tour="canvas-add-note"
             onClick={() => createNoteCard('box')}
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-semibold cursor-pointer whitespace-nowrap shrink-0"
             style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
@@ -681,25 +684,27 @@ export const VisualCanvas: React.FC<{
             <span>+ Note</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setLinkModalOpen(true)}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border cursor-pointer whitespace-nowrap shrink-0"
-            style={{ borderColor: 'var(--gd-border)' }}
-          >
-            <Link2 className="w-3.5 h-3.5" />
-            <span>+ Link</span>
-          </button>
+          <div data-tour="canvas-media" className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setLinkModalOpen(true)}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border cursor-pointer whitespace-nowrap shrink-0"
+              style={{ borderColor: 'var(--gd-border)' }}
+            >
+              <Link2 className="w-3.5 h-3.5" />
+              <span>+ Link</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border cursor-pointer whitespace-nowrap shrink-0"
-            style={{ borderColor: 'var(--gd-border)' }}
-          >
-            <ImageIcon className="w-3.5 h-3.5" />
-            <span>+ Image</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border cursor-pointer whitespace-nowrap shrink-0"
+              style={{ borderColor: 'var(--gd-border)' }}
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              <span>+ Image</span>
+            </button>
+          </div>
           <input
             ref={fileInputRef}
             type="file"
@@ -711,6 +716,7 @@ export const VisualCanvas: React.FC<{
 
           <button
             type="button"
+            data-tour="canvas-connect"
             onClick={() => {
               setTool(tool === 'connect' ? 'move' : 'connect');
               setConnectFromId(null);
@@ -759,6 +765,7 @@ export const VisualCanvas: React.FC<{
           </button>
           <button
             type="button"
+            data-tour="canvas-full"
             onClick={() => setFullscreen((f) => !f)}
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-medium cursor-pointer whitespace-nowrap shrink-0"
             style={{

@@ -58,6 +58,7 @@ export const TasksView: React.FC = () => {
           </select>
 
           <div
+            data-tour="tsk-view"
             className="flex rounded-xl border p-0.5"
             style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
           >
@@ -89,6 +90,7 @@ export const TasksView: React.FC = () => {
 
       {/* Quick Add Task Bar */}
       <form
+        data-tour="tsk-form"
         onSubmit={handleAdd}
         className="rounded-2xl p-3 border flex flex-wrap gap-2 text-xs"
         style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}

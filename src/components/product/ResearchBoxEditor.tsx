@@ -1,8 +1,20 @@
-import React, { useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  FileText,
+  Link2,
+  Paperclip,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { CustomField, CustomFieldType, EntryType, ResearchEntry } from '../../types/workspace';
+import { formatBytes } from '../../utils/format';
 import { createId } from '../../utils/id';
+import { AssetPreview } from '../common/AssetPreview';
 
 export const ResearchBoxEditor: React.FC<{
   open: boolean;
@@ -11,29 +23,33 @@ export const ResearchBoxEditor: React.FC<{
   editingEntry?: ResearchEntry | null;
   onClose: () => void;
 }> = ({ open, productId, categoryId, editingEntry, onClose }) => {
-  const { data, addEntry, updateEntry, notify } = useWorkspace();
+  const { data, addEntry, updateEntry, addResource, uploadAsset, notify } = useWorkspace();
 
-  const [title, setTitle] = useState(editingEntry?.title || '');
-  const [entryType, setEntryType] = useState<EntryType>(editingEntry?.entryType || 'box');
-  const [content, setContent] = useState(editingEntry?.content || '');
-  const [decisionRationale, setDecisionRationale] = useState(editingEntry?.decisionRationale || '');
-  const [tagsRaw, setTagsRaw] = useState((editingEntry?.tags || []).join(', '));
-  const [customFields, setCustomFields] = useState<CustomField[]>(editingEntry?.customFields || []);
-  const [linkedResourceIds, setLinkedResourceIds] = useState<string[]>(
-    editingEntry?.linkedResourceIds || [],
-  );
-  const [linkedAssetIds, setLinkedAssetIds] = useState<string[]>(
-    editingEntry?.linkedAssetIds || [],
-  );
-  const [saveSnapshot, setSaveSnapshot] = useState(Boolean(editingEntry));
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [entryType, setEntryType] = useState<EntryType>('note');
+  const [decisionRationale, setDecisionRationale] = useState('');
+  const [tagsRaw, setTagsRaw] = useState('');
+  const [customFields, setCustomFields] = useState<CustomField[]>([]);
+  const [linkedResourceIds, setLinkedResourceIds] = useState<string[]>([]);
+  const [linkedAssetIds, setLinkedAssetIds] = useState<string[]>([]);
+  const [saveSnapshot, setSaveSnapshot] = useState(false);
   const [changeSummary, setChangeSummary] = useState('');
 
-  // Reset when modal opens with a different entry
-  React.useEffect(() => {
+  // Inline Samsung-Notes style attachment controls
+  const [showLinkInput, setShowLinkInput] = useState(false);
+  const [newLinkUrl, setNewLinkUrl] = useState('');
+  const [newLinkTitle, setNewLinkTitle] = useState('');
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
     if (!open) return;
     setTitle(editingEntry?.title || '');
-    setEntryType(editingEntry?.entryType || 'box');
     setContent(editingEntry?.content || '');
+    setEntryType(editingEntry?.entryType || 'note');
     setDecisionRationale(editingEntry?.decisionRationale || '');
     setTagsRaw((editingEntry?.tags || []).join(', '));
     setCustomFields(editingEntry?.customFields || []);
@@ -41,35 +57,104 @@ export const ResearchBoxEditor: React.FC<{
     setLinkedAssetIds(editingEntry?.linkedAssetIds || []);
     setSaveSnapshot(Boolean(editingEntry));
     setChangeSummary('');
+    setShowLinkInput(false);
+    setNewLinkUrl('');
+    setNewLinkTitle('');
+    // Only auto-expand extra fields if this entry already uses them
+    setShowMoreOptions(
+      Boolean(
+        editingEntry &&
+          (editingEntry.customFields.length > 0 ||
+            editingEntry.decisionRationale ||
+            editingEntry.tags.length > 0),
+      ),
+    );
   }, [open, editingEntry]);
+
+  // Support Ctrl+V image paste straight inside the note editor!
+  useEffect(() => {
+    if (!open) return;
+    const onPaste = async (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const f = item.getAsFile();
+          if (f) {
+            const uploaded = await uploadAsset(f, {
+              title: `Note image ${new Date().toLocaleTimeString()}`,
+              productId,
+              categoryId,
+            });
+            setLinkedAssetIds((prev) => [...prev, uploaded.id]);
+            notify('Pasted image attached to note.', 'success');
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [categoryId, notify, open, productId, uploadAsset]);
 
   if (!open) return null;
 
-  const availableResources = data.resources.filter((r) => !productId || !r.productId || r.productId === productId);
-  const availableAssets = data.assets.filter((a) => !productId || !a.productId || a.productId === productId);
+  const attachedResources = data.resources.filter((r) => linkedResourceIds.includes(r.id));
+  const attachedAssets = data.assets.filter((a) => linkedAssetIds.includes(a.id));
 
-  const addCustomFieldRow = () => {
-    setCustomFields((prev) => [
-      ...prev,
-      { id: createId('cf'), label: '', value: '', type: 'text' },
-    ]);
+  const availableExistingResources = data.resources.filter(
+    (r) =>
+      (!productId || !r.productId || r.productId === productId) &&
+      !linkedResourceIds.includes(r.id),
+  );
+  const availableExistingAssets = data.assets.filter(
+    (a) =>
+      (!productId || !a.productId || a.productId === productId) &&
+      !linkedAssetIds.includes(a.id),
+  );
+
+  const handleUploadFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const newIds: string[] = [];
+    for (const file of Array.from(files)) {
+      const uploaded = await uploadAsset(file, {
+        title: file.name.replace(/\.[^.]+$/, ''),
+        productId,
+        categoryId,
+      });
+      newIds.push(uploaded.id);
+    }
+    setLinkedAssetIds((prev) => [...prev, ...newIds]);
+    notify(`Attached ${newIds.length} file${newIds.length > 1 ? 's' : ''} to note.`, 'success');
   };
 
-  const updateFieldRow = (id: string, patch: Partial<CustomField>) => {
-    setCustomFields((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
-  };
-
-  const removeFieldRow = (id: string) => {
-    setCustomFields((prev) => prev.filter((f) => f.id !== id));
-  };
-
-  const toggleId = (list: string[], setList: React.Dispatch<React.SetStateAction<string[]>>, id: string) => {
-    setList(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  const handleAttachInlineLink = () => {
+    if (!newLinkUrl.trim()) return;
+    const res = addResource({
+      url: newLinkUrl,
+      title: newLinkTitle,
+      productId,
+      categoryId,
+    });
+    setLinkedResourceIds((prev) => [...prev, res.id]);
+    setNewLinkUrl('');
+    setNewLinkTitle('');
+    setShowLinkInput(false);
+    notify('Link attached to note.', 'success');
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() && !content.trim()) return;
+    if (!title.trim() && !content.trim() && linkedAssetIds.length === 0 && linkedResourceIds.length === 0) {
+      return;
+    }
+
+    const derivedTitle =
+      title.trim() ||
+      content.trim().split(/\r?\n/)[0]?.slice(0, 60) ||
+      attachedResources[0]?.title ||
+      attachedAssets[0]?.title ||
+      'Untitled Note';
 
     const cleanFields = customFields.filter((f) => f.label.trim() || f.value.trim());
     const cleanTags = tagsRaw
@@ -81,7 +166,7 @@ export const ResearchBoxEditor: React.FC<{
       updateEntry(
         editingEntry.id,
         {
-          title: title.trim() || 'Untitled Research',
+          title: derivedTitle,
           entryType,
           content: content.trim(),
           decisionRationale: decisionRationale.trim() || undefined,
@@ -92,15 +177,15 @@ export const ResearchBoxEditor: React.FC<{
         },
         {
           saveRevision: saveSnapshot,
-          changeSummary: changeSummary.trim() || 'Updated research entry',
+          changeSummary: changeSummary.trim() || 'Updated note',
         },
       );
-      notify(saveSnapshot ? 'Saved changes + revision snapshot.' : 'Saved changes.', 'success');
+      notify('Note saved.', 'success');
     } else {
       addEntry({
         productId: productId || undefined,
         categoryId: categoryId || undefined,
-        title: title.trim() || 'Untitled Research',
+        title: derivedTitle,
         entryType,
         content: content.trim(),
         decisionRationale: decisionRationale.trim() || undefined,
@@ -109,252 +194,459 @@ export const ResearchBoxEditor: React.FC<{
         linkedResourceIds,
         linkedAssetIds,
       });
-      notify('Research entry added.', 'success');
+      notify('Note saved.', 'success');
     }
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-[1px]">
-      <div
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/55 backdrop-blur-[1px]">
+      <form
+        onSubmit={handleSubmit}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          handleUploadFiles(e.dataTransfer.files);
+        }}
         className="w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
-        style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+        style={{
+          backgroundColor: 'var(--gd-card)',
+          borderColor: dragOver ? '#C89B3C' : 'var(--gd-border)',
+        }}
       >
+        {/* Minimal Samsung-Notes Style Top Bar */}
         <div
-          className="px-5 py-3.5 border-b flex items-center justify-between"
+          className="px-4 sm:px-5 py-3 border-b flex items-center justify-between gap-2"
           style={{ borderColor: 'var(--gd-border)' }}
         >
-          <h3 className="text-sm sm:text-base font-semibold">
-            {editingEntry ? 'Edit Research Box / Note' : 'New Research Box / Note'}
-          </h3>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg cursor-pointer" style={{ color: 'var(--gd-muted)' }}>
+          <div className="flex items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setShowLinkInput((v) => !v)}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border cursor-pointer hover:opacity-85 whitespace-nowrap"
+              style={{
+                borderColor: showLinkInput ? '#C89B3C' : 'var(--gd-border)',
+                backgroundColor: showLinkInput ? 'var(--gd-gold-soft)' : 'var(--gd-subtle)',
+              }}
+            >
+              <Link2 className="w-3.5 h-3.5" style={{ color: 'var(--gd-gold-strong)' }} />
+              <span>+ Link</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border cursor-pointer hover:opacity-85 whitespace-nowrap"
+              style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
+            >
+              <Paperclip className="w-3.5 h-3.5" style={{ color: 'var(--gd-gold-strong)' }} />
+              <span>+ Image / PDF / File</span>
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md,*/*"
+              className="hidden"
+              onChange={(e) => handleUploadFiles(e.target.files)}
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg cursor-pointer"
+            style={{ color: 'var(--gd-muted)' }}
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto text-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <label className="sm:col-span-2 space-y-1 block">
-              <span className="font-medium">Title *</span>
-              <input
-                type="text"
-                required
-                placeholder="e.g. 5kg Block Spec, Mill Quote, EU Buyer Rules"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border bg-transparent text-sm"
-                style={{ borderColor: 'var(--gd-border)' }}
-              />
-            </label>
-
-            <label className="space-y-1 block">
-              <span style={{ color: 'var(--gd-muted)' }}>Entry Type</span>
-              <select
-                value={entryType}
-                onChange={(e) => setEntryType(e.target.value as EntryType)}
-                className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                style={{ borderColor: 'var(--gd-border)' }}
-              >
-                <option value="box">Research Box</option>
-                <option value="note">Note</option>
-                <option value="finding">Finding</option>
-                <option value="decision">Decision</option>
-                <option value="question">Open Question</option>
-              </select>
-            </label>
-          </div>
-
-          <label className="space-y-1 block">
-            <span style={{ color: 'var(--gd-muted)' }}>Notes &amp; Analysis</span>
-            <textarea
-              rows={5}
-              placeholder="Write everything you learned here (English / Tamil / Tanglish)..."
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border bg-transparent leading-relaxed"
-              style={{ borderColor: 'var(--gd-border)' }}
-            />
-          </label>
-
-          {/* Optional Decision Rationale */}
-          <label className="space-y-1 block">
-            <span style={{ color: 'var(--gd-gold-strong)' }}>
-              Why I made this decision / Key takeaway (optional)
-            </span>
-            <input
-              type="text"
-              placeholder="Helps you remember why you chose this months later..."
-              value={decisionRationale}
-              onChange={(e) => setDecisionRationale(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border bg-transparent"
-              style={{ borderColor: 'var(--gd-border)' }}
-            />
-          </label>
-
-          {/* Completely User-Defined Custom Fields */}
+        {/* Inline Add Link Strip */}
+        {showLinkInput && (
           <div
-            className="rounded-xl p-3.5 border space-y-2.5"
+            className="px-4 sm:px-5 py-2.5 border-b flex flex-wrap items-center gap-2 text-xs"
             style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
           >
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <div className="font-semibold">Custom Fields (100% your own structure)</div>
-                <div style={{ color: 'var(--gd-muted)' }}>
-                  Add any attribute you need — e.g. EC Level, Moisture, Price, HS Code, MOQ.
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={addCustomFieldRow}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-medium cursor-pointer shrink-0"
-                style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Field</span>
-              </button>
-            </div>
-
-            {customFields.map((field) => (
-              <div key={field.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                <input
-                  type="text"
-                  placeholder="Field name (e.g. EC Level)"
-                  value={field.label}
-                  onChange={(e) => updateFieldRow(field.id, { label: e.target.value })}
-                  className="sm:col-span-4 px-2.5 py-1.5 rounded-lg border bg-transparent"
-                  style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
-                />
-                <input
-                  type="text"
-                  placeholder="Value (e.g. < 0.5 mS/cm)"
-                  value={field.value}
-                  onChange={(e) => updateFieldRow(field.id, { value: e.target.value })}
-                  className="sm:col-span-5 px-2.5 py-1.5 rounded-lg border bg-transparent"
-                  style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
-                />
-                <select
-                  value={field.type}
-                  onChange={(e) => updateFieldRow(field.id, { type: e.target.value as CustomFieldType })}
-                  className="sm:col-span-2 px-2 py-1.5 rounded-lg border"
-                  style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
-                >
-                  <option value="text">Text</option>
-                  <option value="number">Number</option>
-                  <option value="currency">Currency</option>
-                  <option value="url">URL</option>
-                  <option value="rating">Rating</option>
-                  <option value="tag">Tag</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={() => removeFieldRow(field.id)}
-                  className="sm:col-span-1 p-1.5 rounded-lg hover:text-red-500 cursor-pointer justify-self-end"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-
-          {/* Attach Saved Links & Images/Docs */}
-          {(availableResources.length > 0 || availableAssets.length > 0) && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {availableResources.length > 0 && (
-                <div className="rounded-xl p-3 border space-y-2" style={{ borderColor: 'var(--gd-border)' }}>
-                  <div className="font-semibold">Attach Saved Links</div>
-                  <div className="max-h-28 overflow-y-auto space-y-1">
-                    {availableResources.map((res) => (
-                      <label key={res.id} className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={linkedResourceIds.includes(res.id)}
-                          onChange={() => toggleId(linkedResourceIds, setLinkedResourceIds, res.id)}
-                        />
-                        <span className="truncate">{res.title}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {availableAssets.length > 0 && (
-                <div className="rounded-xl p-3 border space-y-2" style={{ borderColor: 'var(--gd-border)' }}>
-                  <div className="font-semibold">Attach Images &amp; Documents</div>
-                  <div className="max-h-28 overflow-y-auto space-y-1">
-                    {availableAssets.map((ast) => (
-                      <label key={ast.id} className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={linkedAssetIds.includes(ast.id)}
-                          onChange={() => toggleId(linkedAssetIds, setLinkedAssetIds, ast.id)}
-                        />
-                        <span className="truncate">{ast.title}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          <label className="space-y-1 block">
-            <span style={{ color: 'var(--gd-muted)' }}>Tags (optional, comma-separated)</span>
             <input
               type="text"
-              placeholder="e.g. EU, Price, Quality"
-              value={tagsRaw}
-              onChange={(e) => setTagsRaw(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border bg-transparent"
-              style={{ borderColor: 'var(--gd-border)' }}
+              autoFocus
+              placeholder="Paste website URL (https://...)"
+              value={newLinkUrl}
+              onChange={(e) => setNewLinkUrl(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAttachInlineLink();
+                }
+              }}
+              className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl border bg-transparent"
+              style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
             />
-          </label>
-
-          {/* Revision Snapshot Option on Edit */}
-          {editingEntry && (
-            <div
-              className="rounded-xl p-3 border space-y-2"
-              style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
+            <input
+              type="text"
+              placeholder="Title (optional)"
+              value={newLinkTitle}
+              onChange={(e) => setNewLinkTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAttachInlineLink();
+                }
+              }}
+              className="w-36 sm:w-44 px-3 py-1.5 rounded-xl border bg-transparent"
+              style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+            />
+            <button
+              type="button"
+              onClick={handleAttachInlineLink}
+              className="px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
+              style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
             >
-              <label className="flex items-center gap-2 font-medium cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={saveSnapshot}
-                  onChange={(e) => setSaveSnapshot(e.target.checked)}
-                />
-                <span>Save a revision snapshot (enables Old vs New comparison)</span>
-              </label>
-              {saveSnapshot && (
-                <input
-                  type="text"
-                  placeholder="Optional note: What changed in your understanding?"
-                  value={changeSummary}
-                  onChange={(e) => setChangeSummary(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-lg border bg-transparent"
-                  style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
-                />
-              )}
+              Attach
+            </button>
+          </div>
+        )}
+
+        {/* Pure Spacious Note Sheet */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+          <input
+            type="text"
+            autoFocus={!editingEntry}
+            placeholder="Title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full text-base sm:text-lg font-semibold bg-transparent outline-none pb-2 border-b"
+            style={{ borderColor: 'var(--gd-border)' }}
+          />
+
+          <textarea
+            rows={8}
+            placeholder="Write anything on your mind (English / Tamil / Tanglish)...&#10;Tip: You can also paste screenshots (Ctrl+V) or drop PDFs & files here."
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            className="w-full text-sm bg-transparent outline-none resize-y leading-relaxed min-h-[180px]"
+          />
+
+          {/* Directly Attached Links Inside the Note */}
+          {attachedResources.length > 0 && (
+            <div className="space-y-1.5 text-xs">
+              <div className="font-medium" style={{ color: 'var(--gd-muted)' }}>
+                Attached Links
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {attachedResources.map((res) => (
+                  <div
+                    key={res.id}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border"
+                    style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
+                  >
+                    <a
+                      href={res.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 font-medium hover:underline"
+                      style={{ color: 'var(--gd-gold-strong)' }}
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate max-w-[220px]">{res.title}</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLinkedResourceIds((prev) => prev.filter((id) => id !== res.id))
+                      }
+                      className="opacity-60 hover:opacity-100 cursor-pointer"
+                      title="Remove link from note"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-2">
+          {/* Directly Attached Images, PDFs & Files Inside the Note */}
+          {attachedAssets.length > 0 && (
+            <div className="space-y-2 text-xs">
+              <div className="font-medium" style={{ color: 'var(--gd-muted)' }}>
+                Attached Images &amp; Files
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {attachedAssets.map((ast) => (
+                  <div
+                    key={ast.id}
+                    className="rounded-xl border overflow-hidden flex items-center justify-between gap-2 p-2"
+                    style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {ast.kind === 'image' ? (
+                        <div className="w-14 h-12 rounded-lg overflow-hidden shrink-0 border" style={{ borderColor: 'var(--gd-border)' }}>
+                          <AssetPreview asset={ast} className="w-full h-full object-cover" />
+                        </div>
+                      ) : (
+                        <div
+                          className="w-12 h-12 rounded-lg flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: 'var(--gd-card)', color: 'var(--gd-gold-strong)' }}
+                        >
+                          <FileText className="w-5 h-5" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-medium truncate">{ast.title}</div>
+                        <div className="text-[11px] truncate" style={{ color: 'var(--gd-muted)' }}>
+                          {ast.filename} · {formatBytes(ast.sizeBytes)}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLinkedAssetIds((prev) => prev.filter((id) => id !== ast.id))
+                      }
+                      className="p-1 opacity-60 hover:text-red-500 cursor-pointer shrink-0"
+                      title="Detach file"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Optional Extra Fields (Tucked cleanly away unless clicked) */}
+          <div className="pt-2 border-t text-xs" style={{ borderColor: 'var(--gd-border)' }}>
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl border cursor-pointer"
-              style={{ borderColor: 'var(--gd-border)' }}
+              onClick={() => setShowMoreOptions((v) => !v)}
+              className="flex items-center gap-1.5 font-medium cursor-pointer"
+              style={{ color: 'var(--gd-muted)' }}
             >
-              Cancel
+              {showMoreOptions ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+              <span>Optional: Custom Fields, Decision Reason, Type &amp; Existing Files</span>
             </button>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl font-semibold cursor-pointer"
-              style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
-            >
-              {editingEntry ? 'Save Changes' : 'Save Research Box'}
-            </button>
+
+            {showMoreOptions && (
+              <div className="mt-3 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <label className="space-y-1 block">
+                    <span style={{ color: 'var(--gd-muted)' }}>Type</span>
+                    <select
+                      value={entryType}
+                      onChange={(e) => setEntryType(e.target.value as EntryType)}
+                      className="w-full px-3 py-1.5 rounded-xl border bg-transparent"
+                      style={{ borderColor: 'var(--gd-border)' }}
+                    >
+                      <option value="note">Note</option>
+                      <option value="box">Research Box</option>
+                      <option value="finding">Finding</option>
+                      <option value="decision">Decision</option>
+                      <option value="question">Question</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1 block">
+                    <span style={{ color: 'var(--gd-muted)' }}>Tags</span>
+                    <input
+                      type="text"
+                      placeholder="e.g. Pollachi, Price"
+                      value={tagsRaw}
+                      onChange={(e) => setTagsRaw(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-xl border bg-transparent"
+                      style={{ borderColor: 'var(--gd-border)' }}
+                    />
+                  </label>
+                </div>
+
+                <label className="space-y-1 block">
+                  <span style={{ color: 'var(--gd-gold-strong)' }}>Decision / Takeaway Reason</span>
+                  <input
+                    type="text"
+                    placeholder="Why I noted or decided this..."
+                    value={decisionRationale}
+                    onChange={(e) => setDecisionRationale(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded-xl border bg-transparent"
+                    style={{ borderColor: 'var(--gd-border)' }}
+                  />
+                </label>
+
+                <div
+                  className="rounded-xl p-3 border space-y-2"
+                  style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold">Custom Fields</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCustomFields((prev) => [
+                          ...prev,
+                          { id: createId('cf'), label: '', value: '', type: 'text' },
+                        ])
+                      }
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium cursor-pointer"
+                      style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Add Field</span>
+                    </button>
+                  </div>
+
+                  {customFields.map((field) => (
+                    <div key={field.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                      <input
+                        type="text"
+                        placeholder="Field (e.g. EC Level)"
+                        value={field.label}
+                        onChange={(e) =>
+                          setCustomFields((prev) =>
+                            prev.map((f) => (f.id === field.id ? { ...f, label: e.target.value } : f)),
+                          )
+                        }
+                        className="sm:col-span-4 px-2.5 py-1.5 rounded-lg border bg-transparent"
+                        style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Value"
+                        value={field.value}
+                        onChange={(e) =>
+                          setCustomFields((prev) =>
+                            prev.map((f) => (f.id === field.id ? { ...f, value: e.target.value } : f)),
+                          )
+                        }
+                        className="sm:col-span-5 px-2.5 py-1.5 rounded-lg border bg-transparent"
+                        style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+                      />
+                      <select
+                        value={field.type}
+                        onChange={(e) =>
+                          setCustomFields((prev) =>
+                            prev.map((f) =>
+                              f.id === field.id ? { ...f, type: e.target.value as CustomFieldType } : f,
+                            ),
+                          )
+                        }
+                        className="sm:col-span-2 px-2 py-1.5 rounded-lg border"
+                        style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+                      >
+                        <option value="text">Text</option>
+                        <option value="number">Number</option>
+                        <option value="currency">Currency</option>
+                        <option value="url">URL</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setCustomFields((prev) => prev.filter((f) => f.id !== field.id))}
+                        className="sm:col-span-1 p-1 hover:text-red-500 cursor-pointer justify-self-end"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {(availableExistingResources.length > 0 || availableExistingAssets.length > 0) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {availableExistingResources.length > 0 && (
+                      <div className="rounded-xl p-2.5 border space-y-1" style={{ borderColor: 'var(--gd-border)' }}>
+                        <div className="font-semibold">Link Existing Saved Links</div>
+                        <div className="max-h-24 overflow-y-auto space-y-1">
+                          {availableExistingResources.map((r) => (
+                            <button
+                              key={r.id}
+                              type="button"
+                              onClick={() => setLinkedResourceIds((prev) => [...prev, r.id])}
+                              className="block w-full text-left truncate hover:underline cursor-pointer"
+                            >
+                              + {r.title}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {availableExistingAssets.length > 0 && (
+                      <div className="rounded-xl p-2.5 border space-y-1" style={{ borderColor: 'var(--gd-border)' }}>
+                        <div className="font-semibold">Link Existing Files</div>
+                        <div className="max-h-24 overflow-y-auto space-y-1">
+                          {availableExistingAssets.map((a) => (
+                            <button
+                              key={a.id}
+                              type="button"
+                              onClick={() => setLinkedAssetIds((prev) => [...prev, a.id])}
+                              className="block w-full text-left truncate hover:underline cursor-pointer"
+                            >
+                              + {a.title}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {editingEntry && (
+                  <div
+                    className="rounded-xl p-2.5 border space-y-1.5"
+                    style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
+                  >
+                    <label className="flex items-center gap-2 font-medium cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={saveSnapshot}
+                        onChange={(e) => setSaveSnapshot(e.target.checked)}
+                      />
+                      <span>Save revision snapshot (for Old vs New compare)</span>
+                    </label>
+                    {saveSnapshot && (
+                      <input
+                        type="text"
+                        placeholder="What changed?"
+                        value={changeSummary}
+                        onChange={(e) => setChangeSummary(e.target.value)}
+                        className="w-full px-2.5 py-1 rounded-lg border bg-transparent"
+                        style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-        </form>
-      </div>
+        </div>
+
+        {/* Footer */}
+        <div
+          className="px-4 sm:px-5 py-3 border-t flex items-center justify-end gap-2 text-xs"
+          style={{ borderColor: 'var(--gd-border)' }}
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl border cursor-pointer"
+            style={{ borderColor: 'var(--gd-border)' }}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="px-5 py-2 rounded-xl font-semibold cursor-pointer"
+            style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+          >
+            Save Note
+          </button>
+        </div>
+      </form>
     </div>
   );
 };

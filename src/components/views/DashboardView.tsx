@@ -137,6 +137,7 @@ export const DashboardView: React.FC<{
 
           <button
             type="button"
+            data-tour="dash-resume"
             onClick={resumeResearch}
             className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold shrink-0 cursor-pointer whitespace-nowrap"
             style={{ backgroundColor: 'var(--gd-navy)', color: '#FFFFFF' }}
@@ -154,6 +155,7 @@ export const DashboardView: React.FC<{
             <h2 className="text-base font-semibold">My Products</h2>
             <button
               type="button"
+              data-tour="dash-add-product"
               onClick={() => setNewProductOpen(true)}
               className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
               style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
@@ -164,7 +166,7 @@ export const DashboardView: React.FC<{
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {activeProducts.map((prod) => {
+            {activeProducts.map((prod, idx) => {
               const prodCats = data.categories.filter((c) => c.productId === prod.id);
               const prodEntries = data.entries.filter((e) => e.productId === prod.id);
               const prodNodes = data.canvasNodes.filter((n) => n.productId === prod.id);
@@ -177,6 +179,7 @@ export const DashboardView: React.FC<{
               return (
                 <div
                   key={prod.id}
+                  data-tour={idx === 0 ? 'dash-product-card' : undefined}
                   onClick={() => openProduct(prod.id, 'categories')}
                   className="rounded-2xl border overflow-hidden cursor-pointer transition-all hover:shadow-md flex flex-col justify-between"
                   style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}

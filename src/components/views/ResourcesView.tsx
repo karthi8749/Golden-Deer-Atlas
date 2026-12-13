@@ -73,6 +73,7 @@ export const ResourcesView: React.FC<{
         <h2 className="text-base sm:text-lg font-semibold">Saved Links</h2>
         <button
           type="button"
+          data-tour="res-add"
           onClick={() => {
             setProductId(scopedProductId || '');
             setCategoryId(scopedCategoryId || '');
@@ -87,7 +88,7 @@ export const ResourcesView: React.FC<{
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap gap-2.5 text-xs">
+      <div data-tour="res-search" className="flex flex-wrap gap-2.5 text-xs">
         <div
           className="flex items-center gap-2 px-3 py-2 rounded-xl border flex-1 min-w-[200px]"
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}

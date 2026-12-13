@@ -101,6 +101,7 @@ export const ExportKnowledgeView: React.FC = () => {
         <h2 className="text-base sm:text-lg font-semibold">Export Knowledge</h2>
         <button
           type="button"
+          data-tour="ek-add"
           onClick={() => openEditor()}
           className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
@@ -129,7 +130,7 @@ export const ExportKnowledgeView: React.FC = () => {
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2 text-xs">
+      <div data-tour="ek-search" className="flex flex-wrap gap-2 text-xs">
         <div
           className="flex items-center gap-2 px-3 py-2 rounded-xl border flex-1 min-w-[200px]"
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
