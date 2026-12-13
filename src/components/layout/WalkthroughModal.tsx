@@ -1,54 +1,56 @@
 import React, { useState } from 'react';
 import {
+  BookOpen,
   CloudUpload,
   FolderKanban,
   HelpCircle,
-  Maximize2,
-  MousePointerClick,
+  LayoutList,
   PenTool,
   X,
 } from 'lucide-react';
 
-const STEPS = [
+const WORKFLOW_STEPS = [
   {
-    title: '1. Dashboard → Product → Category',
+    title: '1. Product → Category',
     icon: FolderKanban,
-    summary: 'Everything starts cleanly from your Products.',
-    points: [
-      'Click Cocopeat (or any product) from Dashboard to see its Categories.',
-      'Click any Category (or create your own with + New Category) to open its dedicated workspace.',
-      'Inside a Category, your Visual Canvas, Notes, Links & Files, and Timeline stay neatly organized together.',
+    items: [
+      'Open any product (e.g. Cocopeat) from Dashboard.',
+      'Create categories you want (e.g. Specs, Suppliers, Market).',
+      'Click a category to open Notes, Visual Canvas, Links & Files, and Timeline.',
     ],
   },
   {
-    title: '2. Visual Canvas (Your Main Workspace)',
-    icon: MousePointerClick,
-    summary: 'Save notes, links, images & connections visually in one place.',
-    points: [
-      'Double-click anywhere on the board (or click + Note) to drop a card and edit directly inside it.',
-      'Drop images, click + Image, or press Ctrl+V to paste screenshots straight onto the board.',
-      'Click + Link to pin websites directly onto the canvas (they also auto-save to Links & Files).',
-      'Click the ⤢ Full Screen button in the canvas toolbar to edit in full-screen studio mode.',
-    ],
-  },
-  {
-    title: '3. Draw Lines & Connect Cards Yourself',
+    title: '2. Notes & Visual Canvas',
     icon: PenTool,
-    summary: 'Draw freehand lines or connect cards with arrows.',
-    points: [
-      'Drag from any small gold dot on the edge of a selected card to another card to draw a connecting arrow.',
-      'Switch to the Draw Line (Pen) tool to sketch freehand lines, arrows, or underlines in Gold, Navy, or Red.',
-      'Tap any connector line or stroke with Eraser to delete or edit labels.',
+    items: [
+      'Notes: Save structured notes, custom fields, and decision reasons.',
+      'Visual Canvas: Double-click to drop notes, pinch to zoom, draw lines or straight Arrows, paste photos (Ctrl+V), and open Full Screen.',
     ],
   },
   {
-    title: '4. Laptop ↔ Mobile Two-Way Sync',
+    title: '3. Sidebar Guide (All Sections)',
+    icon: LayoutList,
+    items: [
+      'Dashboard — Resume last research & view your products.',
+      'My Products — Add, edit, archive, or switch between products.',
+      'Research Timeline — Chronological log & Old vs New version compare.',
+      'Research Library — Search all notes & custom fields in one place.',
+      'Saved Resources — Website links with your "why I saved this" notes.',
+      'Visual Library — All uploaded images, screenshots & PDF/Excel docs.',
+      'Suppliers & Buyers — Mill, buyer & agent contacts with custom quote fields.',
+      'Export Knowledge — IEC, RCMC, HS Codes, Incoterms & customs notes.',
+      'Financial Analysis — Unit & container cost/margin calculator (FOB/CIF).',
+      'Tasks & Roadmap — Action checklist & Kanban board.',
+      'Settings — Light/Dark theme, GitHub Sync, Backup JSON & Reset.',
+    ],
+  },
+  {
+    title: '4. Laptop ↔ Mobile Sync',
     icon: CloudUpload,
-    summary: 'Work on laptop, sync to GitHub, refresh on mobile (and vice versa).',
-    points: [
-      'Everything saves automatically in your browser first — nothing is ever lost.',
-      'Click Upload to GitHub in the top bar (or Sync on mobile) to save all notes, canvas, and images to your private GitHub repo.',
-      'Open Golden Deer Atlas on your other device and tap Refresh from GitHub to pull everything immediately.',
+    items: [
+      'Everything saves locally on your device automatically.',
+      'Tap Upload to GitHub after editing on one device.',
+      'Tap Refresh from GitHub on the other device to pull notes & photos.',
     ],
   },
 ];
@@ -60,7 +62,7 @@ export const WalkthroughModal: React.FC<{ open: boolean; onClose: () => void }> 
   const [step, setStep] = useState(0);
   if (!open) return null;
 
-  const current = STEPS[step];
+  const current = WORKFLOW_STEPS[step];
   const Icon = current.icon;
 
   return (
@@ -75,25 +77,27 @@ export const WalkthroughModal: React.FC<{ open: boolean; onClose: () => void }> 
         >
           <div className="flex items-center gap-2">
             <HelpCircle className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
-            <h3 className="text-sm sm:text-base font-semibold">Golden Deer Atlas — Quick Guide</h3>
+            <h3 className="text-sm sm:text-base font-semibold">Atlas — Quick Guide</h3>
           </div>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg cursor-pointer" style={{ color: 'var(--gd-muted)' }}>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 rounded-lg cursor-pointer"
+            style={{ color: 'var(--gd-muted)' }}
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-5 space-y-4 overflow-y-auto text-xs">
-          {/* Step dots */}
           <div className="flex items-center gap-1.5">
-            {STEPS.map((s, idx) => (
+            {WORKFLOW_STEPS.map((s, idx) => (
               <button
                 key={s.title}
                 type="button"
                 onClick={() => setStep(idx)}
                 className="h-1.5 flex-1 rounded-full cursor-pointer transition-colors"
-                style={{
-                  backgroundColor: idx === step ? '#C89B3C' : 'var(--gd-border)',
-                }}
+                style={{ backgroundColor: idx === step ? '#C89B3C' : 'var(--gd-border)' }}
               />
             ))}
           </div>
@@ -104,19 +108,16 @@ export const WalkthroughModal: React.FC<{ open: boolean; onClose: () => void }> 
           >
             <div className="flex items-center gap-2.5">
               <div
-                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
                 style={{ backgroundColor: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' }}
               >
-                <Icon className="w-5 h-5" />
+                <Icon className="w-4 h-4" />
               </div>
-              <div>
-                <div className="text-sm font-semibold">{current.title}</div>
-                <div style={{ color: 'var(--gd-muted)' }}>{current.summary}</div>
-              </div>
+              <div className="text-sm font-semibold">{current.title}</div>
             </div>
 
             <ul className="space-y-2 pt-1">
-              {current.points.map((pt, i) => (
+              {current.items.map((pt, i) => (
                 <li key={i} className="flex items-start gap-2 leading-relaxed">
                   <span
                     className="w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5"
@@ -138,19 +139,23 @@ export const WalkthroughModal: React.FC<{ open: boolean; onClose: () => void }> 
               className="px-3.5 py-2 rounded-xl border cursor-pointer disabled:opacity-40"
               style={{ borderColor: 'var(--gd-border)' }}
             >
-              Previous
+              Back
             </button>
 
-            <div className="flex items-center gap-2">
-              <span className="flex items-center gap-1" style={{ color: 'var(--gd-muted)' }}>
-                <Maximize2 className="w-3 h-3" /> Tip: Click ⤢ on Visual Canvas for Fullscreen
-              </span>
-            </div>
+            <button
+              type="button"
+              onClick={() => setStep(2)}
+              className="flex items-center gap-1 text-xs font-medium cursor-pointer"
+              style={{ color: 'var(--gd-gold-strong)' }}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Sidebar Guide</span>
+            </button>
 
-            {step < STEPS.length - 1 ? (
+            {step < WORKFLOW_STEPS.length - 1 ? (
               <button
                 type="button"
-                onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}
+                onClick={() => setStep((s) => Math.min(WORKFLOW_STEPS.length - 1, s + 1))}
                 className="px-4 py-2 rounded-xl font-semibold cursor-pointer"
                 style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
               >
@@ -163,7 +168,7 @@ export const WalkthroughModal: React.FC<{ open: boolean; onClose: () => void }> 
                 className="px-4 py-2 rounded-xl font-semibold cursor-pointer"
                 style={{ backgroundColor: 'var(--gd-navy)', color: '#FFFFFF' }}
               >
-                Got it!
+                Done
               </button>
             )}
           </div>

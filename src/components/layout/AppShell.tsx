@@ -402,12 +402,21 @@ export const AppShell: React.FC<{
             style={{ backgroundColor: '#0F1D36', color: '#E2E8F0' }}
           >
             <div className="space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <BrandLogo compact />
-                  <span className="text-xs font-semibold tracking-wider uppercase text-amber-300">
-                    Golden Deer Atlas
-                  </span>
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-white/10">
+                <div className="flex flex-col items-center flex-1 gap-1.5 pt-1">
+                  <img
+                    src="./deer-logo.png"
+                    alt="Golden Deer Atlas"
+                    className="w-20 h-20 object-contain"
+                  />
+                  <div className="text-center">
+                    <div className="text-xs font-bold tracking-[0.18em] uppercase text-amber-300">
+                      Golden Deer
+                    </div>
+                    <div className="text-[10px] tracking-[0.26em] uppercase text-slate-400">
+                      Atlas
+                    </div>
+                  </div>
                 </div>
                 <button
                   type="button"
