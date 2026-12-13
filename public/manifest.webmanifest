@@ -1,8 +1,10 @@
 {
+  "id": "./",
   "name": "Atlas",
   "short_name": "Atlas",
-  "description": "Personal Business Research, Analysis & Intelligence Workspace with GitHub cross-device sync.",
+  "description": "Personal Business Research, Analysis & Intelligence Workspace.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#FFFFFF",
   "theme_color": "#0F1D36",
@@ -10,6 +12,12 @@
     {
       "src": "./app-icon-192.png",
       "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./app-icon-256.png",
+      "sizes": "256x256",
       "type": "image/png",
       "purpose": "any"
     },
