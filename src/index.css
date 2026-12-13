@@ -2,6 +2,7 @@
 
 :root,
 [data-theme="light"] {
+  color-scheme: light;
   --gd-bg: #F8F7F4;
   --gd-card: #FFFFFF;
   --gd-subtle: #F2EEE7;
@@ -21,6 +22,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --gd-bg: #091223;
   --gd-card: #101D34;
   --gd-subtle: #152542;
@@ -52,6 +54,16 @@ body {
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Tamil", sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
+}
+
+select {
+  color: var(--gd-text);
+}
+
+select option,
+select optgroup {
+  background-color: var(--gd-card);
+  color: var(--gd-text);
 }
 
 .gd-canvas-grid {
