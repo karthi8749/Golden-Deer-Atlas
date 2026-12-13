@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Atlas",
-  "short_name": "Atlas",
+  "name": "GD Atlas",
+  "short_name": "GD Atlas",
   "description": "Personal Business Research, Analysis & Intelligence Workspace.",
   "start_url": "./",
   "scope": "./",
