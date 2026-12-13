@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Circle, ExternalLink, Link2, Plus, Search, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Circle, ExternalLink, Globe, Link2, Plus, Search, Trash2, X } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { formatRelativeTime } from '../../utils/format';
 import { ConfirmModal } from '../common/ConfirmModal';
@@ -45,7 +45,7 @@ export const ResourcesView: React.FC<{
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!url.trim()) return;
+    if (!title.trim() && !url.trim()) return;
     addResource({
       url,
       title,
@@ -83,7 +83,7 @@ export const ResourcesView: React.FC<{
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Save Link</span>
+          <span>Add Web Link</span>
         </button>
       </div>
 
@@ -127,7 +127,7 @@ export const ResourcesView: React.FC<{
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-gold)' }}
         >
           <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold">Save Reference Link</span>
+            <span className="text-sm font-semibold">Add Web Link</span>
             <button type="button" onClick={() => setShowAdd(false)} className="cursor-pointer">
               <X className="w-4 h-4" />
             </button>
@@ -135,19 +135,18 @@ export const ResourcesView: React.FC<{
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               type="text"
-              required
               autoFocus
-              placeholder="Website URL * (e.g. https://coirboard.gov.in)"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              placeholder="Website Name * (e.g. Coir Board of India, Alibaba)"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
               className="px-3 py-2 rounded-xl border bg-transparent"
               style={{ borderColor: 'var(--gd-border)' }}
             />
             <input
               type="text"
-              placeholder="Title (optional)"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Website URL (https://... — optional)"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
               className="px-3 py-2 rounded-xl border bg-transparent"
               style={{ borderColor: 'var(--gd-border)' }}
             />
@@ -202,7 +201,7 @@ export const ResourcesView: React.FC<{
           </div>
           <textarea
             rows={2}
-            placeholder="Why did I save this link? Key insight or price/rule found here..."
+            placeholder="Context — what did you research or see on this website?"
             value={takeaway}
             onChange={(e) => setTakeaway(e.target.value)}
             className="w-full px-3 py-2 rounded-xl border bg-transparent"
@@ -219,10 +218,11 @@ export const ResourcesView: React.FC<{
             </button>
             <button
               type="submit"
-              className="px-4 py-1.5 rounded-xl font-semibold cursor-pointer"
+              disabled={!title.trim() && !url.trim()}
+              className="px-4 py-1.5 rounded-xl font-semibold cursor-pointer disabled:opacity-45"
               style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
             >
-              Save Link
+              Add Web Link
             </button>
           </div>
         </form>
@@ -255,12 +255,14 @@ export const ResourcesView: React.FC<{
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span
-                          className="px-2 py-0.5 rounded-md font-medium"
-                          style={{ backgroundColor: 'var(--gd-subtle)', color: 'var(--gd-muted)' }}
-                        >
-                          {res.domain}
-                        </span>
+                        {res.domain && (
+                          <span
+                            className="px-2 py-0.5 rounded-md font-medium"
+                            style={{ backgroundColor: 'var(--gd-subtle)', color: 'var(--gd-muted)' }}
+                          >
+                            {res.domain}
+                          </span>
+                        )}
                         {res.sourceType && (
                           <span
                             className="px-2 py-0.5 rounded-md font-medium"
@@ -272,15 +274,23 @@ export const ResourcesView: React.FC<{
                         {prod && <span style={{ color: 'var(--gd-muted)' }}>· {prod.name}</span>}
                         {cat && <span style={{ color: 'var(--gd-muted)' }}>/ {cat.name}</span>}
                       </div>
-                      <a
-                        href={res.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold hover:underline break-words"
-                      >
-                        <span>{res.title}</span>
-                        <ExternalLink className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--gd-gold-strong)' }} />
-                      </a>
+                      {res.url ? (
+                        <a
+                          href={res.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold hover:underline break-words"
+                        >
+                          <Globe className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--gd-gold-strong)' }} />
+                          <span>{res.title}</span>
+                          <ExternalLink className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--gd-gold-strong)' }} />
+                        </a>
+                      ) : (
+                        <div className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-semibold break-words">
+                          <Globe className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--gd-gold-strong)' }} />
+                          <span>{res.title}</span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">

@@ -534,7 +534,7 @@ export const VisualCanvas: React.FC<{
 
   const handleAddLinkCard = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!linkUrl.trim()) return;
+    if (!linkTitle.trim() && !linkUrl.trim()) return;
     const res = addResource({
       url: linkUrl,
       title: linkTitle,
@@ -551,13 +551,15 @@ export const VisualCanvas: React.FC<{
       x: Math.max(20, Math.round((100 - pan.x) / zoom)),
       y: Math.max(20, Math.round((100 - pan.y) / zoom)),
       linkedResourceId: res.id,
-      customFields: [{ id: createId('cf'), label: 'URL', value: res.url, type: 'url' }],
+      customFields: res.url
+        ? [{ id: createId('cf'), label: 'URL', value: res.url, type: 'url' }]
+        : [],
     });
     setLinkUrl('');
     setLinkTitle('');
     setLinkNote('');
     setLinkModalOpen(false);
-    notify('Link added to canvas.', 'success');
+    notify('Web link added to canvas.', 'success');
   };
 
   const pointsToPath = (pts: Array<{ x: number; y: number }>) => {
@@ -692,7 +694,7 @@ export const VisualCanvas: React.FC<{
               style={{ borderColor: 'var(--gd-border)' }}
             >
               <Link2 className="w-3.5 h-3.5" />
-              <span>+ Link</span>
+              <span>Add Web Link</span>
             </button>
 
             <button
@@ -1199,7 +1201,7 @@ export const VisualCanvas: React.FC<{
                         {node.body}
                       </div>
                     )}
-                    {linkedLink && (
+                    {linkedLink && linkedLink.url && (
                       <a
                         href={linkedLink.url}
                         target="_blank"
@@ -1209,7 +1211,7 @@ export const VisualCanvas: React.FC<{
                         style={{ color: '#2563EB' }}
                       >
                         <ExternalLink className="w-3 h-3" />
-                        <span className="truncate">{linkedLink.domain}</span>
+                        <span className="truncate">{linkedLink.domain || linkedLink.url}</span>
                       </a>
                     )}
                     {node.customFields && node.customFields.length > 0 && (
@@ -1241,24 +1243,15 @@ export const VisualCanvas: React.FC<{
             style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
           >
             <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold">Add Link Card</span>
+              <span className="text-sm font-semibold">Add Web Link</span>
               <button type="button" onClick={() => setLinkModalOpen(false)} className="cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <input
               type="text"
-              required
               autoFocus
-              placeholder="Website URL * (https://...)"
-              value={linkUrl}
-              onChange={(e) => setLinkUrl(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border bg-transparent"
-              style={{ borderColor: 'var(--gd-border)' }}
-            />
-            <input
-              type="text"
-              placeholder="Label (optional)"
+              placeholder="Website Name * (e.g. Coir Board, Alibaba)"
               value={linkTitle}
               onChange={(e) => setLinkTitle(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border bg-transparent"
@@ -1266,10 +1259,18 @@ export const VisualCanvas: React.FC<{
             />
             <input
               type="text"
-              placeholder="Quick note (optional)"
+              placeholder="Website URL (https://... — optional)"
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border bg-transparent"
+              style={{ borderColor: 'var(--gd-border)' }}
+            />
+            <textarea
+              rows={2}
+              placeholder="Context — what did you see or find on this website?"
               value={linkNote}
               onChange={(e) => setLinkNote(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border bg-transparent"
+              className="w-full px-3 py-2 rounded-xl border bg-transparent resize-none"
               style={{ borderColor: 'var(--gd-border)' }}
             />
             <div className="flex justify-end gap-2">
@@ -1283,10 +1284,11 @@ export const VisualCanvas: React.FC<{
               </button>
               <button
                 type="submit"
-                className="px-3.5 py-1.5 rounded-xl font-semibold cursor-pointer"
+                disabled={!linkTitle.trim() && !linkUrl.trim()}
+                className="px-3.5 py-1.5 rounded-xl font-semibold cursor-pointer disabled:opacity-45"
                 style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
               >
-                Add to Canvas
+                Add Web Link
               </button>
             </div>
           </form>

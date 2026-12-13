@@ -90,8 +90,8 @@ function getCandidateSteps(route: RouteState): TourStep[] {
         },
         {
           selector: '[data-tour="canvas-media"]',
-          title: 'Save Links & Images',
-          text: 'Use + Link or + Image (or press Ctrl+V) to save links and photos on canvas.',
+          title: 'Add Web Link & Images',
+          text: 'Use Add Web Link (Website Name + Context) or + Image (or Ctrl+V) to save sources on canvas.',
         },
         {
           selector: '[data-tour="canvas-connect"]',
@@ -105,8 +105,8 @@ function getCandidateSteps(route: RouteState): TourStep[] {
         },
         {
           selector: '[data-tour="res-add"]',
-          title: 'Save Link',
-          text: 'Click here to save a website URL with your note on why it matters.',
+          title: 'Add Web Link',
+          text: 'Click here to record a website name, URL, and context on what you researched.',
         },
         {
           selector: '[data-tour="vis-upload"]',
@@ -235,8 +235,8 @@ function getCandidateSteps(route: RouteState): TourStep[] {
     return [
       {
         selector: '[data-tour="res-add"]',
-        title: 'Save Website Link',
-        text: 'Click here to bookmark a URL and save why you referred to it.',
+        title: 'Add Web Link',
+        text: 'Click here to record a website name, optional URL, and context on what you researched.',
       },
       {
         selector: '[data-tour="res-search"]',

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeftRight, BookOpen, Plus, Search } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, ExternalLink, Globe, Plus, Search } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { ResearchEntry } from '../../types/workspace';
 import { formatRelativeTime } from '../../utils/format';
@@ -149,6 +149,7 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
             const prod = data.products.find((p) => p.id === e.productId);
             const cat = data.categories.find((c) => c.id === e.categoryId);
             const checkedForPair = selectedForCompare.includes(e.id);
+            const attachedResources = data.resources.filter((r) => e.linkedResourceIds.includes(r.id));
             return (
               <div
                 key={e.id}
@@ -223,6 +224,52 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
                   <p className="line-clamp-3 whitespace-pre-line" style={{ color: 'var(--gd-muted)' }}>
                     {e.content}
                   </p>
+                )}
+
+                {attachedResources.length > 0 && (
+                  <div className="space-y-1.5">
+                    {attachedResources.map((res) => (
+                      <div
+                        key={res.id}
+                        className="rounded-xl px-3 py-2 border space-y-0.5"
+                        style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          {res.url ? (
+                            <a
+                              href={res.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 font-semibold hover:underline min-w-0"
+                              style={{ color: 'var(--gd-gold-strong)' }}
+                            >
+                              <Globe className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{res.title}</span>
+                              <ExternalLink className="w-3 h-3 shrink-0 opacity-75" />
+                            </a>
+                          ) : (
+                            <span
+                              className="inline-flex items-center gap-1.5 font-semibold min-w-0"
+                              style={{ color: 'var(--gd-gold-strong)' }}
+                            >
+                              <Globe className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{res.title}</span>
+                            </span>
+                          )}
+                          {res.domain && (
+                            <span className="text-[11px] shrink-0" style={{ color: 'var(--gd-muted)' }}>
+                              {res.domain}
+                            </span>
+                          )}
+                        </div>
+                        {res.takeaway && (
+                          <p className="leading-snug" style={{ color: 'var(--gd-muted)' }}>
+                            {res.takeaway}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 )}
 
                 {e.customFields.length > 0 && (

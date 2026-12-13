@@ -4,6 +4,7 @@ import {
   ChevronUp,
   ExternalLink,
   FileText,
+  Globe,
   Link2,
   Paperclip,
   Plus,
@@ -36,10 +37,11 @@ export const ResearchBoxEditor: React.FC<{
   const [saveSnapshot, setSaveSnapshot] = useState(false);
   const [changeSummary, setChangeSummary] = useState('');
 
-  // Inline Samsung-Notes style attachment controls
+  // Inline Samsung-Notes style Web Link attachment controls
   const [showLinkInput, setShowLinkInput] = useState(false);
+  const [newLinkName, setNewLinkName] = useState('');
   const [newLinkUrl, setNewLinkUrl] = useState('');
-  const [newLinkTitle, setNewLinkTitle] = useState('');
+  const [newLinkContext, setNewLinkContext] = useState('');
   const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [dragOver, setDragOver] = useState(false);
 
@@ -58,8 +60,9 @@ export const ResearchBoxEditor: React.FC<{
     setSaveSnapshot(Boolean(editingEntry));
     setChangeSummary('');
     setShowLinkInput(false);
+    setNewLinkName('');
     setNewLinkUrl('');
-    setNewLinkTitle('');
+    setNewLinkContext('');
     // Only auto-expand extra fields if this entry already uses them
     setShowMoreOptions(
       Boolean(
@@ -129,30 +132,54 @@ export const ResearchBoxEditor: React.FC<{
   };
 
   const handleAttachInlineLink = () => {
-    if (!newLinkUrl.trim()) return;
+    if (!newLinkName.trim() && !newLinkUrl.trim()) return;
     const res = addResource({
       url: newLinkUrl,
-      title: newLinkTitle,
+      title: newLinkName,
+      takeaway: newLinkContext,
       productId,
       categoryId,
     });
     setLinkedResourceIds((prev) => [...prev, res.id]);
+    setNewLinkName('');
     setNewLinkUrl('');
-    setNewLinkTitle('');
+    setNewLinkContext('');
     setShowLinkInput(false);
-    notify('Link attached to note.', 'success');
+    notify('Web link attached to note.', 'success');
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() && !content.trim() && linkedAssetIds.length === 0 && linkedResourceIds.length === 0) {
+    const hasPendingLink = Boolean(newLinkName.trim() || newLinkUrl.trim());
+    if (
+      !title.trim() &&
+      !content.trim() &&
+      linkedAssetIds.length === 0 &&
+      linkedResourceIds.length === 0 &&
+      !hasPendingLink
+    ) {
       return;
+    }
+
+    let finalResourceIds = linkedResourceIds;
+    let firstPendingTitle = '';
+    if (hasPendingLink) {
+      const pendingRes = addResource({
+        url: newLinkUrl,
+        title: newLinkName,
+        takeaway: newLinkContext,
+        productId,
+        categoryId,
+      });
+      finalResourceIds = [...linkedResourceIds, pendingRes.id];
+      firstPendingTitle = pendingRes.title;
     }
 
     const derivedTitle =
       title.trim() ||
       content.trim().split(/\r?\n/)[0]?.slice(0, 60) ||
       attachedResources[0]?.title ||
+      firstPendingTitle ||
       attachedAssets[0]?.title ||
       'Untitled Note';
 
@@ -172,7 +199,7 @@ export const ResearchBoxEditor: React.FC<{
           decisionRationale: decisionRationale.trim() || undefined,
           customFields: cleanFields,
           tags: cleanTags,
-          linkedResourceIds,
+          linkedResourceIds: finalResourceIds,
           linkedAssetIds,
         },
         {
@@ -191,7 +218,7 @@ export const ResearchBoxEditor: React.FC<{
         decisionRationale: decisionRationale.trim() || undefined,
         customFields: cleanFields,
         tags: cleanTags,
-        linkedResourceIds,
+        linkedResourceIds: finalResourceIds,
         linkedAssetIds,
       });
       notify('Note saved.', 'success');
@@ -228,14 +255,14 @@ export const ResearchBoxEditor: React.FC<{
             <button
               type="button"
               onClick={() => setShowLinkInput((v) => !v)}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border cursor-pointer hover:opacity-85 whitespace-nowrap"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border cursor-pointer hover:opacity-85 whitespace-nowrap"
               style={{
                 borderColor: showLinkInput ? '#C89B3C' : 'var(--gd-border)',
                 backgroundColor: showLinkInput ? 'var(--gd-gold-soft)' : 'var(--gd-subtle)',
               }}
             >
               <Link2 className="w-3.5 h-3.5" style={{ color: 'var(--gd-gold-strong)' }} />
-              <span>+ Link</span>
+              <span>Add Web Link</span>
             </button>
 
             <button
@@ -267,49 +294,72 @@ export const ResearchBoxEditor: React.FC<{
           </button>
         </div>
 
-        {/* Inline Add Link Strip */}
+        {/* Inline Add Web Link Strip (Website Name + URL + Context) */}
         {showLinkInput && (
           <div
-            className="px-4 sm:px-5 py-2.5 border-b flex flex-wrap items-center gap-2 text-xs"
+            className="px-4 sm:px-5 py-3 border-b space-y-2 text-xs"
             style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
           >
-            <input
-              type="text"
-              autoFocus
-              placeholder="Paste website URL (https://...)"
-              value={newLinkUrl}
-              onChange={(e) => setNewLinkUrl(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAttachInlineLink();
-                }
-              }}
-              className="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl border bg-transparent"
-              style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
-            />
-            <input
-              type="text"
-              placeholder="Title (optional)"
-              value={newLinkTitle}
-              onChange={(e) => setNewLinkTitle(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAttachInlineLink();
-                }
-              }}
-              className="w-36 sm:w-44 px-3 py-1.5 rounded-xl border bg-transparent"
-              style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
-            />
-            <button
-              type="button"
-              onClick={handleAttachInlineLink}
-              className="px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
-              style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
-            >
-              Attach
-            </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                type="text"
+                autoFocus
+                placeholder="Website Name * (e.g. Coir Board, Alibaba, IndiaMART)"
+                value={newLinkName}
+                onChange={(e) => setNewLinkName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAttachInlineLink();
+                  }
+                }}
+                className="px-3 py-1.5 rounded-xl border bg-transparent"
+                style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+              />
+              <input
+                type="text"
+                placeholder="Website URL (https://... — optional)"
+                value={newLinkUrl}
+                onChange={(e) => setNewLinkUrl(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAttachInlineLink();
+                  }
+                }}
+                className="px-3 py-1.5 rounded-xl border bg-transparent"
+                style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+              />
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <textarea
+                rows={2}
+                placeholder="Context — what did you see or find on this website?"
+                value={newLinkContext}
+                onChange={(e) => setNewLinkContext(e.target.value)}
+                className="flex-1 px-3 py-1.5 rounded-xl border bg-transparent resize-none"
+                style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+              />
+              <div className="flex sm:flex-col justify-end gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowLinkInput(false)}
+                  className="px-3 py-1.5 rounded-xl border cursor-pointer"
+                  style={{ borderColor: 'var(--gd-border)' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAttachInlineLink}
+                  disabled={!newLinkName.trim() && !newLinkUrl.trim()}
+                  className="px-3.5 py-1.5 rounded-xl font-semibold cursor-pointer disabled:opacity-45 whitespace-nowrap"
+                  style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+                >
+                  Add Web Link
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -333,36 +383,61 @@ export const ResearchBoxEditor: React.FC<{
             className="w-full text-sm bg-transparent outline-none resize-y leading-relaxed min-h-[180px]"
           />
 
-          {/* Directly Attached Links Inside the Note */}
+          {/* Directly Attached Web Links (Website Name + Context) */}
           {attachedResources.length > 0 && (
             <div className="space-y-1.5 text-xs">
               <div className="font-medium" style={{ color: 'var(--gd-muted)' }}>
-                Attached Links
+                Web Links (Where You Researched This)
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="space-y-2">
                 {attachedResources.map((res) => (
                   <div
                     key={res.id}
-                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border"
+                    className="flex items-start justify-between gap-2 px-3 py-2 rounded-xl border"
                     style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
                   >
-                    <a
-                      href={res.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-medium hover:underline"
-                      style={{ color: 'var(--gd-gold-strong)' }}
-                    >
-                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate max-w-[220px]">{res.title}</span>
-                    </a>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {res.url ? (
+                          <a
+                            href={res.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 font-semibold hover:underline"
+                            style={{ color: 'var(--gd-gold-strong)' }}
+                          >
+                            <Globe className="w-3.5 h-3.5 shrink-0" />
+                            <span>{res.title}</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                          </a>
+                        ) : (
+                          <span
+                            className="inline-flex items-center gap-1.5 font-semibold"
+                            style={{ color: 'var(--gd-gold-strong)' }}
+                          >
+                            <Globe className="w-3.5 h-3.5 shrink-0" />
+                            <span>{res.title}</span>
+                          </span>
+                        )}
+                        {res.domain && (
+                          <span className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
+                            ({res.domain})
+                          </span>
+                        )}
+                      </div>
+                      {res.takeaway && (
+                        <p className="text-xs leading-snug" style={{ color: 'var(--gd-muted)' }}>
+                          {res.takeaway}
+                        </p>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={() =>
                         setLinkedResourceIds((prev) => prev.filter((id) => id !== res.id))
                       }
-                      className="opacity-60 hover:opacity-100 cursor-pointer"
-                      title="Remove link from note"
+                      className="p-0.5 opacity-60 hover:opacity-100 cursor-pointer shrink-0"
+                      title="Remove web link from note"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>

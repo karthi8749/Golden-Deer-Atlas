@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileText,
   FolderPlus,
+  Globe,
   History,
   Link2,
   Pencil,
@@ -387,26 +388,52 @@ export const CategoriesSection: React.FC<{
                         )}
 
                         {attachedResources.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="space-y-1.5">
                             {attachedResources.map((res) => (
-                              <a
+                              <div
                                 key={res.id}
-                                href={res.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={(e) => e.stopPropagation()}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs hover:underline max-w-full"
+                                className="rounded-xl px-3 py-2 border text-xs space-y-0.5"
                                 style={{
                                   backgroundColor: 'var(--gd-subtle)',
                                   borderColor: 'var(--gd-border)',
-                                  color: 'var(--gd-gold-strong)',
                                 }}
-                                title={res.url}
                               >
-                                <Link2 className="w-3 h-3 shrink-0" />
-                                <span className="truncate max-w-[220px]">{res.title}</span>
-                                <ExternalLink className="w-3 h-3 shrink-0 opacity-75" />
-                              </a>
+                                <div className="flex items-center justify-between gap-2">
+                                  {res.url ? (
+                                    <a
+                                      href={res.url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="inline-flex items-center gap-1.5 font-semibold hover:underline min-w-0"
+                                      style={{ color: 'var(--gd-gold-strong)' }}
+                                      title={res.url}
+                                    >
+                                      <Globe className="w-3.5 h-3.5 shrink-0" />
+                                      <span className="truncate">{res.title}</span>
+                                      <ExternalLink className="w-3 h-3 shrink-0 opacity-75" />
+                                    </a>
+                                  ) : (
+                                    <span
+                                      className="inline-flex items-center gap-1.5 font-semibold min-w-0"
+                                      style={{ color: 'var(--gd-gold-strong)' }}
+                                    >
+                                      <Globe className="w-3.5 h-3.5 shrink-0" />
+                                      <span className="truncate">{res.title}</span>
+                                    </span>
+                                  )}
+                                  {res.domain && (
+                                    <span className="text-[11px] shrink-0" style={{ color: 'var(--gd-muted)' }}>
+                                      {res.domain}
+                                    </span>
+                                  )}
+                                </div>
+                                {res.takeaway && (
+                                  <p className="text-xs leading-snug" style={{ color: 'var(--gd-muted)' }}>
+                                    {res.takeaway}
+                                  </p>
+                                )}
+                              </div>
                             ))}
                           </div>
                         )}
