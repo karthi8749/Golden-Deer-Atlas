@@ -262,29 +262,37 @@ export const DashboardView: React.FC<{
 
           <div
             className="rounded-2xl p-4 border space-y-2.5"
-            style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+            style={{ backgroundColor: '#5C3F2D', borderColor: '#7A5640', color: '#FDFBF7' }}
           >
             {data.timeline.length === 0 ? (
-              <p className="text-xs py-4 text-center" style={{ color: 'var(--gd-muted)' }}>
+              <p className="text-xs py-4 text-center" style={{ color: '#DECBB8' }}>
                 No activity yet.
               </p>
             ) : (
-              <div className="divide-y" style={{ borderColor: 'var(--gd-border)' }}>
-                {data.timeline.slice(0, 7).map((ev) => {
+              <div>
+                {data.timeline.slice(0, 7).map((ev, idx) => {
                   const prod = data.products.find((p) => p.id === ev.productId);
                   return (
-                    <div key={ev.id} className="py-2.5 first:pt-0 last:pb-0 text-xs space-y-0.5">
+                    <div
+                      key={ev.id}
+                      className={`py-2.5 first:pt-0 last:pb-0 text-xs space-y-0.5 ${
+                        idx > 0 ? 'border-t' : ''
+                      }`}
+                      style={{ borderColor: 'rgba(255, 255, 255, 0.14)' }}
+                    >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold" style={{ color: 'var(--gd-gold-strong)' }}>
+                        <span className="font-semibold" style={{ color: '#E8C36A' }}>
                           {ev.action}
                         </span>
-                        <span className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
+                        <span className="text-[11px]" style={{ color: '#DECBB8' }}>
                           {formatRelativeTime(ev.timestamp)}
                         </span>
                       </div>
-                      <div className="font-medium truncate">{ev.title}</div>
+                      <div className="font-medium truncate" style={{ color: '#FDFBF7' }}>
+                        {ev.title}
+                      </div>
                       {prod && (
-                        <div className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
+                        <div className="text-[11px]" style={{ color: '#DECBB8' }}>
                           {prod.name}
                         </div>
                       )}
