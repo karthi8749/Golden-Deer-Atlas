@@ -401,24 +401,24 @@ export const AppShell: React.FC<{
         <div className="md:hidden fixed inset-0 z-50 flex">
           <div className="flex-1 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
           <div
-            className="relative w-72 max-w-[85vw] h-full overflow-hidden flex flex-col justify-between"
+            className="relative w-56 max-w-[72vw] h-full overflow-hidden flex flex-col justify-between"
             style={{ backgroundColor: '#0F1D36', color: '#E2E8F0' }}
           >
             <SidebarPatternBackdrop />
-            <div className="relative z-10 flex-1 overflow-y-auto p-4 flex flex-col justify-between">
-              <div className="space-y-4">
-              <div className="flex items-start justify-between gap-3 pb-3 border-b border-white/10">
-                <div className="flex flex-col items-center flex-1 gap-1.5 pt-1">
+            <div className="relative z-10 flex-1 overflow-y-auto p-3 flex flex-col justify-between">
+              <div className="space-y-3">
+              <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-white/10">
+                <div className="flex flex-col items-center flex-1 gap-1 pt-1">
                   <img
                     src="./deer-logo.png"
                     alt="Golden Deer Atlas"
-                    className="w-20 h-20 object-contain"
+                    className="w-16 h-16 object-contain"
                   />
                   <div className="text-center">
-                    <div className="text-xs font-bold tracking-[0.18em] uppercase text-amber-300">
+                    <div className="text-[11px] font-bold tracking-[0.18em] uppercase text-amber-300">
                       Golden Deer
                     </div>
-                    <div className="text-[10px] tracking-[0.26em] uppercase text-slate-400">
+                    <div className="text-[9px] tracking-[0.26em] uppercase text-slate-400">
                       Atlas
                     </div>
                   </div>
@@ -426,12 +426,12 @@ export const AppShell: React.FC<{
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="p-2 rounded-lg text-slate-300 hover:bg-white/10"
+                  className="p-1.5 rounded-lg text-slate-300 hover:bg-white/10"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
                   const active = activeNavId === item.id;
@@ -440,14 +440,14 @@ export const AppShell: React.FC<{
                       key={item.id}
                       type="button"
                       onClick={() => handleNavClick(item.id)}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-left"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] text-left"
                       style={{
                         backgroundColor: active ? 'rgba(200,155,60,0.16)' : 'transparent',
                         color: active ? '#E0B85C' : '#E2E8F0',
                       }}
                     >
                       <Icon className="w-4 h-4 shrink-0" />
-                      <span>{item.label}</span>
+                      <span className="truncate">{item.label}</span>
                     </button>
                   );
                 })}
