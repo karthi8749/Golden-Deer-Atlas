@@ -39,7 +39,7 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
   };
 
   return (
-    <div className="space-y-5 max-w-4xl">
+    <div className="space-y-5 w-full">
       <h2 className="text-base sm:text-lg font-semibold">Settings</h2>
 
       {/* Brand Identity Card */}

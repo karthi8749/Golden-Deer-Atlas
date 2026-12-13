@@ -275,7 +275,7 @@ export const CategoriesSection: React.FC<{
                 <div className="text-sm font-semibold">No notes yet</div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className={`grid grid-cols-1 gap-4 ${catEntries.length > 1 ? 'lg:grid-cols-2' : ''}`}>
                 {catEntries.map((entry) => {
                   const attachedAssets = data.assets.filter((a) => entry.linkedAssetIds.includes(a.id));
                   return (

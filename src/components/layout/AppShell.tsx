@@ -199,7 +199,7 @@ export const AppShell: React.FC<{
             borderColor: 'var(--gd-border)',
           }}
         >
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+          <div className="w-full px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
             {/* Left: Desktop Slide-in Sidebar Toggle + Large Mobile Logo + Product Name Only */}
             <div className="flex items-center gap-2.5 min-w-0">
               <button
@@ -323,7 +323,7 @@ export const AppShell: React.FC<{
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8 min-w-0">
+        <main className="flex-1 w-full px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8 min-w-0">
           {children}
         </main>
       </div>
