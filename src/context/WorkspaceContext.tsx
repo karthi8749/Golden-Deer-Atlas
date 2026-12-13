@@ -192,6 +192,7 @@ interface WorkspaceContextValue {
   deleteCanvasStroke: (id: string) => void;
   clearCanvasStrokes: (productId: string, categoryId?: string) => void;
   addCanvasArrow: (arrow: Omit<CanvasArrow, 'id' | 'updatedAt'>) => CanvasArrow;
+  updateCanvasArrow: (id: string, patch: Partial<CanvasArrow>) => void;
   deleteCanvasArrow: (id: string) => void;
 
   // Saved Resources
@@ -1052,6 +1053,19 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [commitData],
   );
 
+  const updateCanvasArrow = useCallback(
+    (id: string, patch: Partial<CanvasArrow>) => {
+      const now = nowIso();
+      commitData((prev) => ({
+        ...prev,
+        canvasArrows: (prev.canvasArrows || []).map((a) =>
+          a.id === id ? { ...a, ...patch, updatedAt: now } : a,
+        ),
+      }));
+    },
+    [commitData],
+  );
+
   const deleteCanvasArrow = useCallback(
     (id: string) => {
       const now = nowIso();
@@ -1508,6 +1522,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       deleteCanvasStroke,
       clearCanvasStrokes,
       addCanvasArrow,
+      updateCanvasArrow,
       deleteCanvasArrow,
       addResource,
       updateResource,
@@ -1575,6 +1590,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       deleteCanvasStroke,
       clearCanvasStrokes,
       addCanvasArrow,
+      updateCanvasArrow,
       deleteCanvasArrow,
       addResource,
       updateResource,

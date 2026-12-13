@@ -9,6 +9,7 @@ import {
   Maximize2,
   Minimize2,
   MousePointer2,
+  Pencil,
   PenTool,
   Plus,
   StickyNote,
@@ -55,10 +56,12 @@ export const VisualCanvas: React.FC<{
     updateCanvasNode,
     deleteCanvasNode,
     addCanvasEdge,
+    updateCanvasEdge,
     deleteCanvasEdge,
     addCanvasStroke,
     deleteCanvasStroke,
     addCanvasArrow,
+    updateCanvasArrow,
     deleteCanvasArrow,
     addResource,
     uploadAsset,
@@ -121,6 +124,12 @@ export const VisualCanvas: React.FC<{
   const [linkTitle, setLinkTitle] = useState('');
   const [linkNote, setLinkNote] = useState('');
 
+  // Hover & inline-edit state for labels centered on connector lines and arrows
+  const [hoveredLineKey, setHoveredLineKey] = useState<string | null>(null);
+  const [editingLineKey, setEditingLineKey] = useState<string | null>(null);
+  const [lineDraft, setLineDraft] = useState('');
+  const hoverTimeoutRef = useRef<number | null>(null);
+
   const boardRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -148,7 +157,8 @@ export const VisualCanvas: React.FC<{
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (editingId) setEditingId(null);
+        if (editingLineKey) setEditingLineKey(null);
+        else if (editingId) setEditingId(null);
         else if (connectFromId) {
           setConnectFromId(null);
           setTool('move');
@@ -157,7 +167,15 @@ export const VisualCanvas: React.FC<{
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [connectFromId, editingId, fullscreen]);
+  }, [connectFromId, editingId, editingLineKey, fullscreen]);
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimeoutRef.current !== null) {
+        window.clearTimeout(hoverTimeoutRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const clearPointer = (e: PointerEvent) => {
@@ -306,6 +324,42 @@ export const VisualCanvas: React.FC<{
       origY: pan.y,
       moved: false,
     };
+  };
+
+  const cancelHoverClear = () => {
+    if (hoverTimeoutRef.current !== null) {
+      window.clearTimeout(hoverTimeoutRef.current);
+      hoverTimeoutRef.current = null;
+    }
+  };
+
+  const enterLineHover = (key: string) => {
+    cancelHoverClear();
+    setHoveredLineKey(key);
+  };
+
+  const leaveLineHover = (key: string) => {
+    cancelHoverClear();
+    hoverTimeoutRef.current = window.setTimeout(() => {
+      setHoveredLineKey((cur) => (cur === key ? null : cur));
+    }, 220);
+  };
+
+  const startEditLine = (key: string, currentLabel?: string) => {
+    cancelHoverClear();
+    setHoveredLineKey(key);
+    setEditingLineKey(key);
+    setLineDraft(currentLabel || '');
+  };
+
+  const commitLineEdit = (kind: 'edge' | 'arrow', id: string) => {
+    const trimmed = lineDraft.trim();
+    if (kind === 'edge') {
+      updateCanvasEdge(id, { label: trimmed || undefined });
+    } else {
+      updateCanvasArrow(id, { label: trimmed || undefined });
+    }
+    setEditingLineKey((cur) => (cur === `${kind}:${id}` ? null : cur));
   };
 
   const handleCanvasDoubleClick = (e: React.MouseEvent) => {
@@ -833,7 +887,10 @@ export const VisualCanvas: React.FC<{
           style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
         >
           {/* Connector Lines, Freehand Pen Strokes & Vector Arrows */}
-          <svg className="overflow-visible absolute top-0 left-0 w-1 h-1">
+          <svg
+            pointerEvents="none"
+            className="overflow-visible absolute top-0 left-0 w-1 h-1"
+          >
             <defs>
               {['#C89B3C', '#1E3A8A', '#DC2626', '#15803D'].map((col) => (
                 <marker
@@ -861,47 +918,44 @@ export const VisualCanvas: React.FC<{
               const y2 = to.y + CARD_MIN_H / 2;
               const c1x = x1 + (x2 - x1) * 0.4;
               const c2x = x2 - (x2 - x1) * 0.4;
-              const midX = (x1 + x2) / 2;
-              const midY = (y1 + y2) / 2;
+              const lineKey = `edge:${edge.id}`;
+              const isHighlighted = hoveredLineKey === lineKey || editingLineKey === lineKey;
 
               return (
                 <g
                   key={edge.id}
+                  onMouseEnter={() => {
+                    if (tool === 'move' || tool === 'connect') enterLineHover(lineKey);
+                  }}
+                  onMouseLeave={() => leaveLineHover(lineKey)}
+                  onPointerDown={(ev) => {
+                    if (tool !== 'draw' && tool !== 'arrow') ev.stopPropagation();
+                  }}
                   onClick={(ev) => {
                     ev.stopPropagation();
                     if (tool === 'erase') deleteCanvasEdge(edge.id);
+                    else if (tool !== 'draw' && tool !== 'arrow') {
+                      startEditLine(lineKey, edge.label);
+                    }
                   }}
-                  style={{ cursor: tool === 'erase' ? 'pointer' : 'default' }}
+                  style={{ cursor: tool === 'erase' ? 'pointer' : tool === 'move' ? 'pointer' : 'default' }}
                 >
                   <path
                     d={`M ${x1} ${y1} C ${c1x} ${y1}, ${c2x} ${y2}, ${x2} ${y2}`}
                     stroke="#C89B3C"
-                    strokeWidth="2.5"
+                    strokeWidth={isHighlighted ? '3.5' : '2.5'}
                     strokeDasharray={edge.style === 'dashed' ? '6 4' : undefined}
                     fill="none"
+                    pointerEvents="none"
                     markerEnd="url(#gd-arrow-C89B3C)"
                   />
                   <path
                     d={`M ${x1} ${y1} C ${c1x} ${y1}, ${c2x} ${y2}, ${x2} ${y2}`}
                     stroke="transparent"
-                    strokeWidth="16"
+                    strokeWidth="22"
                     fill="none"
+                    pointerEvents="stroke"
                   />
-                  {edge.label && (
-                    <g transform={`translate(${midX}, ${midY})`}>
-                      <rect
-                        x={-(edge.label.length * 3.6 + 8)}
-                        y={-10}
-                        width={edge.label.length * 7.2 + 16}
-                        height={20}
-                        rx={6}
-                        fill="#0F1D36"
-                      />
-                      <text textAnchor="middle" dy="3.5" fill="#E0B85C" fontSize="11" fontWeight="600">
-                        {edge.label}
-                      </text>
-                    </g>
-                  )}
                 </g>
               );
             })}
@@ -909,14 +963,26 @@ export const VisualCanvas: React.FC<{
             {/* Standalone Placed Straight Arrows */}
             {arrows.map((ar) => {
               const markerId = `gd-arrow-${(ar.color || '#C89B3C').replace('#', '')}`;
+              const lineKey = `arrow:${ar.id}`;
+              const isHighlighted = hoveredLineKey === lineKey || editingLineKey === lineKey;
               return (
                 <g
                   key={ar.id}
+                  onMouseEnter={() => {
+                    if (tool === 'move' || tool === 'connect') enterLineHover(lineKey);
+                  }}
+                  onMouseLeave={() => leaveLineHover(lineKey)}
+                  onPointerDown={(ev) => {
+                    if (tool !== 'draw' && tool !== 'arrow') ev.stopPropagation();
+                  }}
                   onClick={(ev) => {
                     ev.stopPropagation();
                     if (tool === 'erase') deleteCanvasArrow(ar.id);
+                    else if (tool !== 'draw' && tool !== 'arrow') {
+                      startEditLine(lineKey, ar.label);
+                    }
                   }}
-                  style={{ cursor: tool === 'erase' ? 'pointer' : 'default' }}
+                  style={{ cursor: tool === 'erase' ? 'pointer' : tool === 'move' ? 'pointer' : 'default' }}
                 >
                   <line
                     x1={ar.x1}
@@ -924,11 +990,21 @@ export const VisualCanvas: React.FC<{
                     x2={ar.x2}
                     y2={ar.y2}
                     stroke={ar.color || '#C89B3C'}
-                    strokeWidth="3"
+                    strokeWidth={isHighlighted ? '4' : '3'}
+                    strokeDasharray={ar.style === 'dashed' ? '6 4' : undefined}
                     strokeLinecap="round"
+                    pointerEvents="none"
                     markerEnd={`url(#${markerId})`}
                   />
-                  <line x1={ar.x1} y1={ar.y1} x2={ar.x2} y2={ar.y2} stroke="transparent" strokeWidth="16" />
+                  <line
+                    x1={ar.x1}
+                    y1={ar.y1}
+                    x2={ar.x2}
+                    y2={ar.y2}
+                    stroke="transparent"
+                    strokeWidth="22"
+                    pointerEvents="stroke"
+                  />
                 </g>
               );
             })}
@@ -977,9 +1053,16 @@ export const VisualCanvas: React.FC<{
                   strokeWidth={st.width}
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  pointerEvents="none"
                   fill="none"
                 />
-                <path d={pointsToPath(st.points)} stroke="transparent" strokeWidth={16} fill="none" />
+                <path
+                  d={pointsToPath(st.points)}
+                  stroke="transparent"
+                  strokeWidth={18}
+                  fill="none"
+                  pointerEvents="stroke"
+                />
               </g>
             ))}
 
@@ -1228,6 +1311,155 @@ export const VisualCanvas: React.FC<{
                       </div>
                     )}
                   </>
+                )}
+              </div>
+            );
+          })}
+          {/* Line & Arrow Midpoint Labels — Hover to reveal, Click to type inline */}
+          {[
+            ...edges.flatMap((edge) => {
+              const from = nodes.find((n) => n.id === edge.fromNodeId);
+              const to = nodes.find((n) => n.id === edge.toNodeId);
+              if (!from || !to) return [];
+              return [
+                {
+                  kind: 'edge' as const,
+                  id: edge.id,
+                  key: `edge:${edge.id}`,
+                  midX: (from.x + CARD_W / 2 + to.x + CARD_W / 2) / 2,
+                  midY: (from.y + CARD_MIN_H / 2 + to.y + CARD_MIN_H / 2) / 2,
+                  label: edge.label || '',
+                  style: edge.style || 'solid',
+                },
+              ];
+            }),
+            ...arrows.map((ar) => ({
+              kind: 'arrow' as const,
+              id: ar.id,
+              key: `arrow:${ar.id}`,
+              midX: (ar.x1 + ar.x2) / 2,
+              midY: (ar.y1 + ar.y2) / 2,
+              label: ar.label || '',
+              style: ar.style || 'solid',
+            })),
+          ].map((item) => {
+            const isHovered = hoveredLineKey === item.key;
+            const isEditingLine = editingLineKey === item.key;
+            const hasLabel = Boolean(item.label);
+
+            if (!hasLabel && !isHovered && !isEditingLine) return null;
+
+            return (
+              <div
+                key={item.key}
+                onPointerDown={(e) => e.stopPropagation()}
+                onMouseEnter={() => enterLineHover(item.key)}
+                onMouseLeave={() => leaveLineHover(item.key)}
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  left: item.midX,
+                  top: item.midY,
+                  transform: 'translate(-50%, -50%)',
+                  zIndex: isEditingLine ? 40 : isHovered ? 30 : 20,
+                }}
+                className="absolute"
+              >
+                {isEditingLine ? (
+                  <div
+                    className="flex items-center gap-1 px-2 py-1 rounded-lg border shadow-lg"
+                    style={{ backgroundColor: '#0F1D36', borderColor: '#E0B85C' }}
+                  >
+                    <input
+                      autoFocus
+                      type="text"
+                      value={lineDraft}
+                      onChange={(e) => setLineDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          commitLineEdit(item.kind, item.id);
+                        } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          setEditingLineKey(null);
+                        }
+                      }}
+                      onBlur={() => commitLineEdit(item.kind, item.id)}
+                      placeholder="Type label..."
+                      className="w-28 sm:w-36 bg-transparent outline-none text-[11px] font-semibold"
+                      style={{ color: '#E0B85C' }}
+                    />
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        const nextStyle = item.style === 'dashed' ? 'solid' : 'dashed';
+                        if (item.kind === 'edge') updateCanvasEdge(item.id, { style: nextStyle });
+                        else updateCanvasArrow(item.id, { style: nextStyle });
+                      }}
+                      className="px-1.5 py-0.5 rounded text-[10px] font-medium cursor-pointer border"
+                      style={{
+                        borderColor: 'rgba(224,184,92,0.45)',
+                        color: '#E0B85C',
+                        backgroundColor:
+                          item.style === 'dashed' ? 'rgba(224,184,92,0.18)' : 'transparent',
+                      }}
+                      title="Toggle solid / dashed line"
+                    >
+                      {item.style === 'dashed' ? '---' : '—'}
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => commitLineEdit(item.kind, item.id)}
+                      className="p-0.5 rounded cursor-pointer text-emerald-400 hover:bg-white/10"
+                      title="Save label"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        if (item.kind === 'edge') deleteCanvasEdge(item.id);
+                        else deleteCanvasArrow(item.id);
+                        setEditingLineKey(null);
+                      }}
+                      className="p-0.5 rounded cursor-pointer text-red-400 hover:bg-white/10"
+                      title="Delete line"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                ) : hasLabel ? (
+                  <button
+                    type="button"
+                    onClick={() => startEditLine(item.key, item.label)}
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold border cursor-pointer shadow-sm transition-all whitespace-nowrap"
+                    style={{
+                      backgroundColor: '#0F1D36',
+                      color: '#E0B85C',
+                      borderColor: isHovered ? '#E0B85C' : 'rgba(224,184,92,0.3)',
+                    }}
+                    title="Click to edit label"
+                  >
+                    <span>{item.label}</span>
+                    {isHovered && <Pencil className="w-2.5 h-2.5 opacity-80" />}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => startEditLine(item.key, '')}
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold border border-dashed cursor-pointer shadow-md whitespace-nowrap"
+                    style={{
+                      backgroundColor: '#0F1D36',
+                      color: '#E0B85C',
+                      borderColor: '#E0B85C',
+                    }}
+                    title="Click to type label on this line"
+                  >
+                    <Pencil className="w-2.5 h-2.5" />
+                    <span>+ Add text</span>
+                  </button>
                 )}
               </div>
             );

@@ -160,6 +160,8 @@ export interface CanvasArrow {
   x2: number;
   y2: number;
   color: string;
+  label?: string;
+  style?: 'solid' | 'dashed';
   updatedAt: string;
 }
 
