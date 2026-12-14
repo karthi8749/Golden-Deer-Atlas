@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import {
   CanvasArrow,
   CanvasEdge,
@@ -815,25 +816,43 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [enqueueSave, markDirty],
   );
 
+  const runViewTransition = useCallback((update: () => void) => {
+    if (typeof document === 'undefined') {
+      update();
+      return;
+    }
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
+    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!doc.startViewTransition || prefersReduced) {
+      update();
+      return;
+    }
+    doc.startViewTransition(() => {
+      flushSync(update);
+    });
+  }, []);
+
   const navigate = useCallback(
     (next: Partial<RouteState> & { section?: NavSection }) => {
-      setRoute((prev) => {
-        const nextSection = next.section ?? prev.section;
-        return {
-          section: nextSection,
-          productId:
-            next.productId !== undefined
-              ? next.productId
-              : nextSection === 'product-workspace'
-                ? prev.productId
-                : undefined,
-          productTab: next.productTab ?? prev.productTab ?? 'categories',
-          categoryId: next.categoryId,
-          entryId: next.entryId,
-        };
+      runViewTransition(() => {
+        setRoute((prev) => {
+          const nextSection = next.section ?? prev.section;
+          return {
+            section: nextSection,
+            productId:
+              next.productId !== undefined
+                ? next.productId
+                : nextSection === 'product-workspace'
+                  ? prev.productId
+                  : undefined,
+            productTab: next.productTab ?? prev.productTab ?? 'categories',
+            categoryId: next.categoryId,
+            entryId: next.entryId,
+          };
+        });
       });
     },
-    [],
+    [runViewTransition],
   );
 
   const openProduct = useCallback(
@@ -845,7 +864,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         categoryId,
         entryId,
       };
-      setRoute(nextRoute);
+      runViewTransition(() => {
+        setRoute(nextRoute);
+      });
 
       commitData(
         (prev) => ({
@@ -861,7 +882,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         { markUnsynced: false, bumpUpdatedAt: false },
       );
     },
-    [commitData],
+    [commitData, runViewTransition],
   );
 
   const resumeResearch = useCallback(() => {

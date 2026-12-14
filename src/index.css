@@ -56,6 +56,101 @@ body {
   overflow-x: clip;
 }
 
+:focus-visible {
+  outline: 2px solid var(--gd-gold);
+  outline-offset: 2px;
+}
+
+/* Prevent scroll chaining in sidebars, modals, and nested scroll regions */
+.gd-scroll-contain {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+/* Balanced pill/chip wrapping */
+.gd-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  flex-wrap: balance;
+  gap: 0.375rem;
+}
+
+/* Container-query adaptive cards (zero layout shift on hover/focus) */
+.gd-card-item {
+  container: gd-card / inline-size;
+}
+
+.gd-card {
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.gd-card:hover,
+.gd-card:focus-visible {
+  border-color: color-mix(in srgb, var(--gd-gold) 55%, var(--gd-border)) !important;
+  box-shadow: 0 10px 24px -14px rgba(15, 29, 54, 0.22);
+}
+
+[data-theme="dark"] .gd-card:hover,
+[data-theme="dark"] .gd-card:focus-visible {
+  box-shadow: 0 12px 26px -14px rgba(0, 0, 0, 0.55);
+}
+
+@container gd-card (inline-size > 380px) {
+  .gd-card:has(> .gd-card-media) {
+    display: grid;
+    grid-template-columns: 152px 1fr;
+    align-items: stretch;
+  }
+
+  .gd-card:has(> .gd-card-media) > .gd-card-media {
+    border-bottom: 0 !important;
+    border-inline-end: 1px solid var(--gd-border);
+    height: 100%;
+  }
+
+  .gd-card:has(> .gd-card-media) > .gd-card-media img {
+    height: 100%;
+    min-height: 132px;
+  }
+}
+
+/* Smooth modal entry with @starting-style */
+.gd-dialog-backdrop {
+  opacity: 1;
+  transition: opacity 160ms ease-out;
+}
+
+@starting-style {
+  .gd-dialog-backdrop {
+    opacity: 0;
+  }
+}
+
+.gd-dialog-panel {
+  opacity: 1;
+  transition: opacity 180ms ease-out, transform 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gd-dialog-panel {
+    transform: scale(1) translateY(0);
+  }
+
+  @starting-style {
+    .gd-dialog-panel {
+      opacity: 0;
+      transform: scale(0.97) translateY(6px);
+    }
+  }
+}
+
+/* Subtle cross-fade for View Transitions API */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+  animation-timing-function: ease-out;
+}
+
 select {
   color: var(--gd-text);
 }
@@ -182,5 +277,10 @@ select optgroup {
   *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

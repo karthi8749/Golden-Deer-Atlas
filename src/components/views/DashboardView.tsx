@@ -335,81 +335,82 @@ export const DashboardView: React.FC<{
                   : undefined;
 
                 return (
-                  <div
-                    key={prod.id}
-                    role="button"
-                    tabIndex={0}
-                    data-tour={idx === 0 ? 'dash-product-card' : undefined}
-                    onClick={() => openProduct(prod.id, 'categories')}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openProduct(prod.id, 'categories');
-                      }
-                    }}
-                    aria-label={`Open ${prod.name} workspace`}
-                    className="rounded-2xl border overflow-hidden cursor-pointer transition-all hover:shadow-md flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C89B3C]"
-                    style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-                  >
-                    {cover && (
-                      <div className="border-b" style={{ borderColor: 'var(--gd-border)' }}>
-                        <AssetPreview asset={cover} className="w-full h-32 object-cover" />
-                      </div>
-                    )}
-
-                    <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
-                      <div className="space-y-1.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="text-base font-semibold">{prod.name}</h3>
-                          <span
-                            className="px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0"
-                            style={{ backgroundColor: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' }}
-                          >
-                            {prod.status || 'Exploring'}
-                          </span>
+                  <div key={prod.id} className="gd-card-item">
+                    <article
+                      role="button"
+                      tabIndex={0}
+                      data-tour={idx === 0 ? 'dash-product-card' : undefined}
+                      onClick={() => openProduct(prod.id, 'categories')}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openProduct(prod.id, 'categories');
+                        }
+                      }}
+                      aria-label={`Open ${prod.name} workspace`}
+                      className="gd-card h-full rounded-2xl border overflow-hidden cursor-pointer flex flex-col justify-between"
+                      style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+                    >
+                      {cover && (
+                        <div className="gd-card-media border-b" style={{ borderColor: 'var(--gd-border)' }}>
+                          <AssetPreview asset={cover} className="w-full aspect-video object-cover" />
                         </div>
+                      )}
 
-                        {prod.description && (
-                          <p className="text-xs line-clamp-2" style={{ color: 'var(--gd-muted)' }}>
-                            {prod.description}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-2 pt-2">
-                        {prodStages.length > 0 && (
-                          <div className="space-y-1 text-xs">
-                            <div className="flex justify-between" style={{ color: 'var(--gd-muted)' }}>
-                              <span>Research Stages</span>
-                              <span className="font-medium">
-                                {doneStages}/{prodStages.length}
-                              </span>
-                            </div>
-                            <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--gd-subtle)' }}>
-                              <div
-                                className="h-full rounded-full"
-                                style={{
-                                  width: `${Math.round((doneStages / prodStages.length) * 100)}%`,
-                                  backgroundColor: '#C89B3C',
-                                }}
-                              />
-                            </div>
+                      <div className="p-4 space-y-3 flex-1 flex flex-col justify-between min-w-0">
+                        <div className="space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="text-base font-semibold truncate">{prod.name}</h3>
+                            <span
+                              className="px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0"
+                              style={{ backgroundColor: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' }}
+                            >
+                              {prod.status || 'Exploring'}
+                            </span>
                           </div>
-                        )}
 
-                        <div
-                          className="pt-2 border-t flex items-center justify-between text-xs"
-                          style={{ borderColor: 'var(--gd-border)' }}
-                        >
-                          <span style={{ color: 'var(--gd-muted)' }}>
-                            {prodCats.length} categories · {prodEntries.length} notes · {prodNodes.length} canvas
-                          </span>
-                          <span className="font-semibold shrink-0" style={{ color: 'var(--gd-gold-strong)' }}>
-                            Open →
-                          </span>
+                          {prod.description && (
+                            <p className="text-xs line-clamp-2" style={{ color: 'var(--gd-muted)' }}>
+                              {prod.description}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="space-y-2 pt-2">
+                          {prodStages.length > 0 && (
+                            <div className="space-y-1 text-xs">
+                              <div className="flex justify-between" style={{ color: 'var(--gd-muted)' }}>
+                                <span>Research Stages</span>
+                                <span className="font-medium">
+                                  {doneStages}/{prodStages.length}
+                                </span>
+                              </div>
+                              <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--gd-subtle)' }}>
+                                <div
+                                  className="h-full rounded-full"
+                                  style={{
+                                    width: `${Math.round((doneStages / prodStages.length) * 100)}%`,
+                                    backgroundColor: '#C89B3C',
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          <div
+                            className="pt-2 border-t flex items-center justify-between gap-2 text-xs"
+                            style={{ borderColor: 'var(--gd-border)' }}
+                          >
+                            <span className="truncate" style={{ color: 'var(--gd-muted)' }}>
+                              {prodCats.length} categories · {prodEntries.length} notes · {prodNodes.length} canvas
+                            </span>
+                            <span className="font-semibold shrink-0" style={{ color: 'var(--gd-gold-strong)' }}>
+                              Open →
+                            </span>
+                          </div>
                         </div>
                       </div>
-                    </div>
+                    </article>
                   </div>
                 );
               })}

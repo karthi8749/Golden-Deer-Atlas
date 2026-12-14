@@ -31,7 +31,7 @@ export const ConfirmModal: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[1px] gd-dialog-backdrop"
       onClick={(e) => {
         if (e.target === e.currentTarget) onCancel();
       }}
@@ -41,7 +41,7 @@ export const ConfirmModal: React.FC<{
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
-        className="w-full max-w-md rounded-2xl border p-5 shadow-xl space-y-4"
+        className="w-full max-w-md rounded-2xl border p-5 shadow-xl space-y-4 gd-dialog-panel"
         style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
       >
         <div className="flex items-start justify-between gap-3">

@@ -129,9 +129,9 @@ export const ProductsView: React.FC = () => {
             const entryCount = data.entries.filter((e) => e.productId === prod.id).length;
 
             return (
-              <div
+              <article
                 key={prod.id}
-                className="rounded-2xl border overflow-hidden flex flex-col justify-between"
+                className="gd-card rounded-2xl border overflow-hidden flex flex-col justify-between"
                 style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
               >
                 <div>
@@ -143,7 +143,7 @@ export const ProductsView: React.FC = () => {
                       className="w-full block cursor-pointer border-b text-left"
                       style={{ borderColor: 'var(--gd-border)' }}
                     >
-                      <AssetPreview asset={cover} className="w-full h-36 object-cover" />
+                      <AssetPreview asset={cover} className="w-full aspect-video object-cover" />
                     </button>
                   )}
 
@@ -229,7 +229,7 @@ export const ProductsView: React.FC = () => {
                     </button>
                   </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>

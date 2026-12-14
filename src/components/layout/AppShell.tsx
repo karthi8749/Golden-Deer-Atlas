@@ -137,14 +137,14 @@ export const AppShell: React.FC<{
 
   return (
     <div
-      className="min-h-screen md:h-screen md:overflow-hidden flex flex-col md:flex-row transition-colors duration-200"
+      className="min-h-[100dvh] md:h-[100dvh] md:overflow-hidden flex flex-col md:flex-row transition-colors duration-200"
       style={{ backgroundColor: 'var(--gd-bg)', color: 'var(--gd-text)' }}
     >
       {/* Desktop Slide-In / Slide-Out Sidebar — Stretches full height edge-to-edge */}
       <aside
         ref={asideRef}
         aria-hidden={sidebarClosed}
-        className={`relative hidden md:flex flex-col justify-between shrink-0 h-screen transition-all duration-200 overflow-hidden ${
+        className={`relative hidden md:flex flex-col justify-between shrink-0 h-[100dvh] transition-all duration-200 overflow-hidden ${
           sidebarClosed ? 'w-0 border-r-0 opacity-0 pointer-events-none' : 'w-60 border-r opacity-100'
         }`}
         style={{
@@ -180,7 +180,7 @@ export const AppShell: React.FC<{
           </div>
 
           {/* All 11 Nav Links — Balanced to fill sidebar cleanly */}
-          <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
+          <nav className="flex-1 overflow-y-auto gd-scroll-contain px-3 py-3 space-y-1">
             {NAV_ITEMS.map((item, idx) => {
               const Icon = item.icon;
               const active = activeNavId === item.id;
@@ -228,7 +228,7 @@ export const AppShell: React.FC<{
       </aside>
 
       {/* Main Content Shell — Scrolls cleanly inside viewport height */}
-      <div className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0 md:h-[100dvh] md:overflow-y-auto gd-scroll-contain">
         {/* Top Bar (Desktop & Mobile) */}
         <header
           className="sticky top-0 z-30 border-b backdrop-blur-md"
