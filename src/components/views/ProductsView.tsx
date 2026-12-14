@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Archive, FolderKanban, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { Product } from '../../types/workspace';
@@ -14,6 +14,18 @@ export const ProductsView: React.FC = () => {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
+
+  useEffect(() => {
+    if (!formOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setFormOpen(false);
+        setEditing(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [formOpen]);
 
   const list = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -41,7 +53,7 @@ export const ProductsView: React.FC = () => {
             setEditing(null);
             setFormOpen(true);
           }}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+          className="flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
         >
           <Plus className="w-4 h-4" />
@@ -58,6 +70,7 @@ export const ProductsView: React.FC = () => {
           <Search className="w-3.5 h-3.5" style={{ color: 'var(--gd-muted)' }} />
           <input
             type="text"
+            aria-label="Search products, countries, tags"
             placeholder="Search products, countries, tags..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -68,7 +81,7 @@ export const ProductsView: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowArchived((v) => !v)}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl border cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl border cursor-pointer"
           style={{
             backgroundColor: showArchived ? 'var(--gd-gold-soft)' : 'var(--gd-card)',
             borderColor: showArchived ? 'var(--gd-gold)' : 'var(--gd-border)',
@@ -88,8 +101,23 @@ export const ProductsView: React.FC = () => {
         >
           <FolderKanban className="w-8 h-8 mx-auto" style={{ color: 'var(--gd-gold-strong)' }} />
           <div className="text-sm font-semibold">
-            {showArchived ? 'No archived products' : 'No products match your search'}
+            {showArchived
+              ? search.trim()
+                ? 'No archived products match your search'
+                : 'No archived products'
+              : search.trim()
+                ? 'No products match your search'
+                : 'No products added yet'}
           </div>
+          <p style={{ color: 'var(--gd-muted)' }}>
+            {showArchived
+              ? search.trim()
+                ? 'Try clearing your search filter.'
+                : 'Archived product workspaces will appear here.'
+              : search.trim()
+                ? 'Try adjusting your search query or create a new product.'
+                : 'Create your first product workspace to organize categories, notes, suppliers, and financials.'}
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -108,13 +136,15 @@ export const ProductsView: React.FC = () => {
               >
                 <div>
                   {cover && (
-                    <div
+                    <button
+                      type="button"
                       onClick={() => openProduct(prod.id, 'categories')}
-                      className="cursor-pointer border-b"
+                      aria-label={`Open ${prod.name}`}
+                      className="w-full block cursor-pointer border-b text-left"
                       style={{ borderColor: 'var(--gd-border)' }}
                     >
                       <AssetPreview asset={cover} className="w-full h-36 object-cover" />
-                    </div>
+                    </button>
                   )}
 
                   <div className="p-4 space-y-2.5 text-xs">
@@ -147,31 +177,32 @@ export const ProductsView: React.FC = () => {
                 </div>
 
                 <div
-                  className="px-4 py-3 border-t flex items-center justify-between gap-2 text-xs"
+                  className="px-4 py-2.5 border-t flex items-center justify-between gap-2 text-xs"
                   style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
                 >
                   <button
                     type="button"
                     data-tour={idx === 0 ? 'prod-open' : undefined}
                     onClick={() => openProduct(prod.id, 'categories')}
-                    className="font-semibold cursor-pointer"
+                    className="font-semibold cursor-pointer min-h-[44px] inline-flex items-center"
                     style={{ color: 'var(--gd-gold-strong)' }}
                   >
                     Open Workspace →
                   </button>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => {
                         setEditing(prod);
                         setFormOpen(true);
                       }}
-                      className="p-1.5 rounded-lg border cursor-pointer"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border cursor-pointer"
                       style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
                       title="Edit"
+                      aria-label={`Edit ${prod.name}`}
                     >
-                      <Pencil className="w-3.5 h-3.5" />
+                      <Pencil className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
@@ -179,20 +210,22 @@ export const ProductsView: React.FC = () => {
                         updateProduct(prod.id, { archived: !prod.archived });
                         notify(prod.archived ? 'Restored product.' : 'Archived product.', 'info');
                       }}
-                      className="p-1.5 rounded-lg border cursor-pointer"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border cursor-pointer"
                       style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
                       title={prod.archived ? 'Restore' : 'Archive'}
+                      aria-label={prod.archived ? `Restore ${prod.name}` : `Archive ${prod.name}`}
                     >
-                      <Archive className="w-3.5 h-3.5" />
+                      <Archive className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() => setDeleting(prod)}
-                      className="p-1.5 rounded-lg border cursor-pointer hover:text-red-500"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border cursor-pointer hover:text-red-500"
                       style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
                       title="Delete"
+                      aria-label={`Delete ${prod.name}`}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -202,15 +235,23 @@ export const ProductsView: React.FC = () => {
         </div>
       )}
 
-      <ProductFormModal
-        open={formOpen}
-        editingProduct={editing}
-        onClose={() => {
-          setFormOpen(false);
-          setEditing(null);
-        }}
-        onCreated={(p) => openProduct(p.id, 'categories')}
-      />
+      {formOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={editing ? `Edit ${editing.name}` : 'Add New Product Workspace'}
+        >
+          <ProductFormModal
+            open={formOpen}
+            editingProduct={editing}
+            onClose={() => {
+              setFormOpen(false);
+              setEditing(null);
+            }}
+            onCreated={(p) => openProduct(p.id, 'categories')}
+          />
+        </div>
+      )}
 
       <ConfirmModal
         open={Boolean(deleting)}

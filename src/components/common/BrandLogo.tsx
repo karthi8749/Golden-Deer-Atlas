@@ -13,8 +13,11 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ compact = false, className
       } ${className}`}
     >
       <img
-        src="./deer-logo.png"
+        src={compact ? './deer-logo-sm.png' : './deer-logo.png'}
         alt="Golden Deer Atlas"
+        width={compact ? 48 : 96}
+        height={compact ? 48 : 96}
+        decoding="async"
         className={compact ? 'w-12 h-12 object-contain' : 'w-24 h-24 object-contain drop-shadow-sm'}
       />
     </div>

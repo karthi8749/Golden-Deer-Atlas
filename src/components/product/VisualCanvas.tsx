@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Check,
+  Download,
   Eraser,
   ExternalLink,
+  FileText,
   Image as ImageIcon,
   Link2,
   Maximize2,
@@ -19,11 +21,18 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
-import { CanvasNode, CanvasNodeType, CustomField, Product } from '../../types/workspace';
+import { CanvasNode, CanvasNodeType, CustomField, MediaAsset, Product } from '../../types/workspace';
 import { createId } from '../../utils/id';
 import { AssetPreview } from '../common/AssetPreview';
+import { ConfirmModal } from '../common/ConfirmModal';
 
 type ToolMode = 'move' | 'draw' | 'arrow' | 'erase' | 'connect';
+
+type PendingCanvasDelete =
+  | { kind: 'node'; id: string; label: string }
+  | { kind: 'edge'; id: string; label: string }
+  | { kind: 'arrow'; id: string; label: string }
+  | { kind: 'clear_strokes'; label: string };
 
 const NODE_BADGE: Record<CanvasNodeType, { label: string; border: string; bg: string; color: string }> = {
   box: { label: 'Note', border: '#C89B3C', bg: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' },
@@ -46,6 +55,18 @@ const PEN_COLORS = [
 const CARD_W = 240;
 const CARD_MIN_H = 112;
 
+function isSafeHttpUrl(url?: string): url is string {
+  return Boolean(url && /^https?:\/\//i.test(url.trim()));
+}
+
+function isSvgOrHtmlAsset(asset: MediaAsset): boolean {
+  return (
+    asset.mimeType === 'image/svg+xml' ||
+    asset.mimeType === 'text/html' ||
+    /\.(svg|html?)$/i.test(asset.filename)
+  );
+}
+
 export const VisualCanvas: React.FC<{
   product: Product;
   categoryId?: string;
@@ -60,18 +81,20 @@ export const VisualCanvas: React.FC<{
     deleteCanvasEdge,
     addCanvasStroke,
     deleteCanvasStroke,
+    clearCanvasStrokes,
     addCanvasArrow,
     updateCanvasArrow,
     deleteCanvasArrow,
     addResource,
     uploadAsset,
+    getAssetBlobUrl,
     notify,
   } = useWorkspace();
 
   const nodes = useMemo(
     () =>
       data.canvasNodes.filter(
-        (n) => n.productId === product.id && (!categoryId || !n.categoryId || n.categoryId === categoryId),
+        (n) => n.productId === product.id && (!categoryId || n.categoryId === categoryId),
       ),
     [categoryId, data.canvasNodes, product.id],
   );
@@ -79,7 +102,7 @@ export const VisualCanvas: React.FC<{
   const edges = useMemo(
     () =>
       data.canvasEdges.filter(
-        (e) => e.productId === product.id && (!categoryId || !e.categoryId || e.categoryId === categoryId),
+        (e) => e.productId === product.id && (!categoryId || e.categoryId === categoryId),
       ),
     [categoryId, data.canvasEdges, product.id],
   );
@@ -87,7 +110,7 @@ export const VisualCanvas: React.FC<{
   const strokes = useMemo(
     () =>
       (data.canvasStrokes || []).filter(
-        (s) => s.productId === product.id && (!categoryId || !s.categoryId || s.categoryId === categoryId),
+        (s) => s.productId === product.id && (!categoryId || s.categoryId === categoryId),
       ),
     [categoryId, data.canvasStrokes, product.id],
   );
@@ -95,7 +118,7 @@ export const VisualCanvas: React.FC<{
   const arrows = useMemo(
     () =>
       (data.canvasArrows || []).filter(
-        (a) => a.productId === product.id && (!categoryId || !a.categoryId || a.categoryId === categoryId),
+        (a) => a.productId === product.id && (!categoryId || a.categoryId === categoryId),
       ),
     [categoryId, data.canvasArrows, product.id],
   );
@@ -109,6 +132,7 @@ export const VisualCanvas: React.FC<{
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [connectFromId, setConnectFromId] = useState<string | null>(null);
+  const [draggingPos, setDraggingPos] = useState<{ id: string; x: number; y: number } | null>(null);
   const [portDragLine, setPortDragLine] = useState<{
     fromId: string;
     x1: number;
@@ -124,14 +148,56 @@ export const VisualCanvas: React.FC<{
   const [linkTitle, setLinkTitle] = useState('');
   const [linkNote, setLinkNote] = useState('');
 
+  const [pendingDelete, setPendingDelete] = useState<PendingCanvasDelete | null>(null);
+
+  const [lightboxAsset, setLightboxAsset] = useState<MediaAsset | null>(null);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [lightboxLoading, setLightboxLoading] = useState(false);
+
   // Hover & inline-edit state for labels centered on connector lines and arrows
   const [hoveredLineKey, setHoveredLineKey] = useState<string | null>(null);
   const [editingLineKey, setEditingLineKey] = useState<string | null>(null);
   const [lineDraft, setLineDraft] = useState('');
   const hoverTimeoutRef = useRef<number | null>(null);
+  const lineActionPointerRef = useRef(false);
 
   const boardRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Measured card heights via ResizeObserver for accurate ports, edges, and drop targets
+  const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const cardHeightsRef = useRef<Map<string, number>>(new Map());
+  const [cardHeights, setCardHeights] = useState<Record<string, number>>({});
+  const roRef = useRef<ResizeObserver | null>(null);
+  const cardRefCallbacks = useRef<Map<string, (el: HTMLDivElement | null) => void>>(new Map());
+
+  // Fresh refs for pointer/wheel/window listeners
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const panRef = useRef(pan);
+  panRef.current = pan;
+  const nodesRef = useRef(nodes);
+  nodesRef.current = nodes;
+  const edgesRef = useRef(edges);
+  edgesRef.current = edges;
+  const penColorRef = useRef(penColor);
+  penColorRef.current = penColor;
+  const productIdRef = useRef(product.id);
+  productIdRef.current = product.id;
+  const categoryIdRef = useRef(categoryId);
+  categoryIdRef.current = categoryId;
+
+  const draggingPosRef = useRef<{ id: string; x: number; y: number } | null>(null);
+  const liveStrokeRef = useRef<Array<{ x: number; y: number }> | null>(null);
+  const liveArrowRef = useRef<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
+  const portDragLineRef = useRef<{
+    fromId: string;
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+  } | null>(null);
+  const lastDragMovedRef = useRef(false);
 
   // Active pointers for 2-finger pinch-to-zoom!
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
@@ -154,20 +220,247 @@ export const VisualCanvas: React.FC<{
     moved: boolean;
   } | null>(null);
 
+  const getNodeHeight = (id: string) => cardHeights[id] ?? cardHeightsRef.current.get(id) ?? CARD_MIN_H;
+
+  const getNodePos = (node: CanvasNode) =>
+    draggingPos && draggingPos.id === node.id
+      ? { x: draggingPos.x, y: draggingPos.y }
+      : { x: node.x, y: node.y };
+
+  const selectTool = (next: ToolMode) => {
+    setTool(next);
+    if (next !== 'move') {
+      setEditingId(null);
+    }
+    if (next !== 'connect') {
+      setConnectFromId(null);
+    }
+    setEditingLineKey(null);
+    setHoveredLineKey(null);
+  };
+
+  const closeLinkModal = () => {
+    setLinkModalOpen(false);
+    setLinkTitle('');
+    setLinkUrl('');
+    setLinkNote('');
+  };
+
+  const connectNodes = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    const exists = edgesRef.current.some((e) => e.fromNodeId === fromId && e.toNodeId === toId);
+    if (exists) {
+      notify('These cards are already connected.', 'info');
+      return;
+    }
+    addCanvasEdge({
+      productId: productIdRef.current,
+      categoryId: categoryIdRef.current,
+      fromNodeId: fromId,
+      toNodeId: toId,
+      style: 'solid',
+    });
+  };
+
+  const connectNodesRef = useRef(connectNodes);
+  connectNodesRef.current = connectNodes;
+
+  const updateCanvasNodeRef = useRef(updateCanvasNode);
+  updateCanvasNodeRef.current = updateCanvasNode;
+  const addCanvasStrokeRef = useRef(addCanvasStroke);
+  addCanvasStrokeRef.current = addCanvasStroke;
+  const addCanvasArrowRef = useRef(addCanvasArrow);
+  addCanvasArrowRef.current = addCanvasArrow;
+
+  const finishPointerInteraction = (pointerId?: number) => {
+    if (pointerId !== undefined) {
+      pointersRef.current.delete(pointerId);
+      if (pointersRef.current.size < 2) {
+        pinchRef.current = null;
+      }
+      try {
+        if (boardRef.current?.hasPointerCapture?.(pointerId)) {
+          boardRef.current.releasePointerCapture(pointerId);
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    const d = dragRef.current;
+    if (!d) {
+      if (pointersRef.current.size === 0) {
+        if (liveStrokeRef.current) {
+          liveStrokeRef.current = null;
+          setLiveStroke(null);
+        }
+        if (liveArrowRef.current) {
+          liveArrowRef.current = null;
+          setLiveArrow(null);
+        }
+        if (portDragLineRef.current) {
+          portDragLineRef.current = null;
+          setPortDragLine(null);
+        }
+        if (draggingPosRef.current) {
+          draggingPosRef.current = null;
+          setDraggingPos(null);
+        }
+      }
+      return;
+    }
+
+    dragRef.current = null;
+    lastDragMovedRef.current = d.moved;
+
+    if (d.kind === 'node' && d.nodeId) {
+      const dp = draggingPosRef.current;
+      draggingPosRef.current = null;
+      setDraggingPos(null);
+      if (d.moved && dp && dp.id === d.nodeId) {
+        updateCanvasNodeRef.current(d.nodeId, { x: dp.x, y: dp.y });
+      }
+    }
+
+    if (d.kind === 'draw') {
+      const pts = liveStrokeRef.current;
+      liveStrokeRef.current = null;
+      setLiveStroke(null);
+      if (pts && pts.length > 1) {
+        addCanvasStrokeRef.current({
+          productId: productIdRef.current,
+          categoryId: categoryIdRef.current,
+          points: pts,
+          color: penColorRef.current,
+          width: 3,
+        });
+      }
+    }
+
+    if (d.kind === 'arrow') {
+      const ar = liveArrowRef.current;
+      liveArrowRef.current = null;
+      setLiveArrow(null);
+      if (ar && Math.hypot(ar.x2 - ar.x1, ar.y2 - ar.y1) > 12) {
+        addCanvasArrowRef.current({
+          productId: productIdRef.current,
+          categoryId: categoryIdRef.current,
+          x1: ar.x1,
+          y1: ar.y1,
+          x2: ar.x2,
+          y2: ar.y2,
+          color: penColorRef.current,
+        });
+      }
+    }
+
+    if (d.kind === 'port') {
+      const pdl = portDragLineRef.current;
+      portDragLineRef.current = null;
+      setPortDragLine(null);
+      if (pdl) {
+        const target = nodesRef.current.find((n) => {
+          if (n.id === pdl.fromId) return false;
+          const h = cardHeightsRef.current.get(n.id) ?? CARD_MIN_H;
+          return (
+            pdl.x2 >= n.x - 16 &&
+            pdl.x2 <= n.x + CARD_W + 16 &&
+            pdl.y2 >= n.y - 16 &&
+            pdl.y2 <= n.y + h + 20
+          );
+        });
+        if (target) {
+          connectNodesRef.current(pdl.fromId, target.id);
+        }
+      }
+    }
+  };
+
+  const finishPointerInteractionRef = useRef(finishPointerInteraction);
+  finishPointerInteractionRef.current = finishPointerInteraction;
+
+  // ResizeObserver for card heights
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      let changed = false;
+      const updates: Record<string, number> = {};
+      for (const entry of entries) {
+        const el = entry.target as HTMLElement;
+        const id = el.dataset.nodeId;
+        if (!id) continue;
+        const measured = Math.max(
+          CARD_MIN_H,
+          Math.round(el.offsetHeight || entry.borderBoxSize?.[0]?.blockSize || entry.contentRect.height || CARD_MIN_H),
+        );
+        if (cardHeightsRef.current.get(id) !== measured) {
+          cardHeightsRef.current.set(id, measured);
+          updates[id] = measured;
+          changed = true;
+        }
+      }
+      if (changed) {
+        setCardHeights((prev) => ({ ...prev, ...updates }));
+      }
+    });
+    roRef.current = ro;
+    cardRefs.current.forEach((el) => ro.observe(el));
+    return () => {
+      ro.disconnect();
+      roRef.current = null;
+    };
+  }, []);
+
+  const getCardRefCallback = (nodeId: string) => {
+    let cb = cardRefCallbacks.current.get(nodeId);
+    if (!cb) {
+      cb = (el: HTMLDivElement | null) => {
+        const prevEl = cardRefs.current.get(nodeId);
+        if (prevEl === el) return;
+        if (prevEl) {
+          roRef.current?.unobserve(prevEl);
+          cardRefs.current.delete(nodeId);
+        }
+        if (el) {
+          cardRefs.current.set(nodeId, el);
+          roRef.current?.observe(el);
+          const measured = Math.max(CARD_MIN_H, Math.round(el.offsetHeight || CARD_MIN_H));
+          if (cardHeightsRef.current.get(nodeId) !== measured) {
+            cardHeightsRef.current.set(nodeId, measured);
+            setCardHeights((prev) => (prev[nodeId] === measured ? prev : { ...prev, [nodeId]: measured }));
+          }
+        } else {
+          cardHeightsRef.current.delete(nodeId);
+        }
+      };
+      cardRefCallbacks.current.set(nodeId, cb);
+    }
+    return cb;
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (editingLineKey) setEditingLineKey(null);
-        else if (editingId) setEditingId(null);
-        else if (connectFromId) {
+        if (lightboxAsset) {
+          setLightboxAsset(null);
+        } else if (linkModalOpen) {
+          closeLinkModal();
+        } else if (editingLineKey) {
+          setEditingLineKey(null);
+          setHoveredLineKey(null);
+        } else if (editingId) {
+          setEditingId(null);
+        } else if (connectFromId) {
           setConnectFromId(null);
           setTool('move');
-        } else if (fullscreen) setFullscreen(false);
+        } else if (fullscreen) {
+          setFullscreen(false);
+        }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [connectFromId, editingId, editingLineKey, fullscreen]);
+  }, [connectFromId, editingId, editingLineKey, fullscreen, lightboxAsset, linkModalOpen]);
 
   useEffect(() => {
     return () => {
@@ -177,23 +470,75 @@ export const VisualCanvas: React.FC<{
     };
   }, []);
 
+  // Non-passive wheel listener so Ctrl+Wheel / trackpad pinch zooms canvas cleanly
   useEffect(() => {
-    const clearPointer = (e: PointerEvent) => {
-      pointersRef.current.delete(e.pointerId);
-      if (pointersRef.current.size < 2) {
-        pinchRef.current = null;
-      }
+    const el = boardRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const curZoom = zoomRef.current;
+      const curPan = panRef.current;
+      const factor = e.deltaY < 0 ? 1.08 : 0.92;
+      const nextZoom = Math.min(2.5, Math.max(0.35, Number((curZoom * factor).toFixed(2))));
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const canvasX = (mx - curPan.x) / curZoom;
+      const canvasY = (my - curPan.y) / curZoom;
+      setZoom(nextZoom);
+      setPan({
+        x: Math.round(mx - canvasX * nextZoom),
+        y: Math.round(my - canvasY * nextZoom),
+      });
     };
-    window.addEventListener('pointerup', clearPointer);
-    window.addEventListener('pointercancel', clearPointer);
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // Window pointerup/pointercancel fallback when pointer leaves canvas
+  useEffect(() => {
+    const onWinPointerEnd = (e: PointerEvent) => {
+      finishPointerInteractionRef.current(e.pointerId);
+    };
+    window.addEventListener('pointerup', onWinPointerEnd);
+    window.addEventListener('pointercancel', onWinPointerEnd);
     return () => {
-      window.removeEventListener('pointerup', clearPointer);
-      window.removeEventListener('pointercancel', clearPointer);
+      window.removeEventListener('pointerup', onWinPointerEnd);
+      window.removeEventListener('pointercancel', onWinPointerEnd);
     };
   }, []);
 
+  // Lightbox blob URL loader
+  useEffect(() => {
+    if (!lightboxAsset) {
+      setLightboxUrl(null);
+      setLightboxLoading(false);
+      return;
+    }
+    let active = true;
+    setLightboxLoading(true);
+    setLightboxUrl(null);
+    getAssetBlobUrl(lightboxAsset.id)
+      .then((resolved) => {
+        if (!active) return;
+        setLightboxUrl(resolved);
+        setLightboxLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setLightboxUrl(null);
+        setLightboxLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [getAssetBlobUrl, lightboxAsset]);
+
   useEffect(() => {
     const onPaste = async (e: ClipboardEvent) => {
+      if (linkModalOpen || lightboxAsset || pendingDelete) return;
+      if (document.querySelector('[role="dialog"]')) return;
       const activeTag = document.activeElement?.tagName;
       if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
       const items = e.clipboardData?.items;
@@ -202,23 +547,27 @@ export const VisualCanvas: React.FC<{
         if (item.type.startsWith('image/')) {
           const file = item.getAsFile();
           if (file) {
-            const uploaded = await uploadAsset(file, {
-              title: `Canvas image ${new Date().toLocaleTimeString()}`,
-              productId: product.id,
-              categoryId,
-            });
-            addCanvasNode({
-              productId: product.id,
-              categoryId,
-              type: 'image',
-              title: uploaded.title,
-              body: '',
-              x: Math.round((80 - pan.x) / zoom),
-              y: Math.round((80 - pan.y) / zoom),
-              linkedAssetId: uploaded.id,
-              customFields: [],
-            });
-            notify('Pasted image onto canvas.', 'success');
+            try {
+              const uploaded = await uploadAsset(file, {
+                title: `Canvas image ${new Date().toLocaleTimeString()}`,
+                productId: product.id,
+                categoryId,
+              });
+              addCanvasNode({
+                productId: product.id,
+                categoryId,
+                type: 'image',
+                title: uploaded.title,
+                body: '',
+                x: Math.round((80 - panRef.current.x) / zoomRef.current),
+                y: Math.round((80 - panRef.current.y) / zoomRef.current),
+                linkedAssetId: uploaded.id,
+                customFields: [],
+              });
+              notify('Pasted image onto canvas.', 'success');
+            } catch (err) {
+              notify(err instanceof Error ? err.message : 'Failed to paste image.', 'error');
+            }
             break;
           }
         }
@@ -226,33 +575,23 @@ export const VisualCanvas: React.FC<{
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [addCanvasNode, categoryId, notify, pan.x, pan.y, product.id, uploadAsset, zoom]);
+  }, [addCanvasNode, categoryId, lightboxAsset, linkModalOpen, notify, pendingDelete, product.id, uploadAsset]);
 
   const toCanvasCoords = (clientX: number, clientY: number) => {
     const rect = boardRef.current?.getBoundingClientRect();
     if (!rect) return { x: 0, y: 0 };
     return {
-      x: Math.round((clientX - rect.left - pan.x) / zoom),
-      y: Math.round((clientY - rect.top - pan.y) / zoom),
+      x: Math.round((clientX - rect.left - panRef.current.x) / zoomRef.current),
+      y: Math.round((clientY - rect.top - panRef.current.y) / zoomRef.current),
     };
   };
 
-  const handleWheelZoom = (e: React.WheelEvent) => {
-    if (!e.ctrlKey && !e.metaKey) return;
-    e.preventDefault();
-    const rect = boardRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const factor = e.deltaY < 0 ? 1.08 : 0.92;
-    const nextZoom = Math.min(2.5, Math.max(0.35, Number((zoom * factor).toFixed(2))));
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    const canvasX = (mx - pan.x) / zoom;
-    const canvasY = (my - pan.y) / zoom;
-    setZoom(nextZoom);
-    setPan({
-      x: Math.round(mx - canvasX * nextZoom),
-      y: Math.round(my - canvasY * nextZoom),
-    });
+  const captureBoardPointer = (pointerId: number) => {
+    try {
+      boardRef.current?.setPointerCapture(pointerId);
+    } catch {
+      // ignore synthetic or unsupported pointer capture
+    }
   };
 
   const startPinchIfTwoPointers = () => {
@@ -261,32 +600,53 @@ export const VisualCanvas: React.FC<{
     const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
     if (dist < 10) return false;
     const rect = boardRef.current.getBoundingClientRect();
+    const curZoom = zoomRef.current;
+    const curPan = panRef.current;
     const midScreenX = (pts[0].x + pts[1].x) / 2 - rect.left;
     const midScreenY = (pts[0].y + pts[1].y) / 2 - rect.top;
+
+    // Commit any active node move before handing off to pinch
+    const d = dragRef.current;
+    if (d?.kind === 'node' && d.nodeId && d.moved && draggingPosRef.current?.id === d.nodeId) {
+      updateCanvasNode(d.nodeId, { x: draggingPosRef.current.x, y: draggingPosRef.current.y });
+    }
+    draggingPosRef.current = null;
+    setDraggingPos(null);
+
     pinchRef.current = {
       startDist: dist,
-      startZoom: zoom,
-      startPanX: pan.x,
-      startPanY: pan.y,
-      midCanvasX: (midScreenX - pan.x) / zoom,
-      midCanvasY: (midScreenY - pan.y) / zoom,
+      startZoom: curZoom,
+      startPanX: curPan.x,
+      startPanY: curPan.y,
+      midCanvasX: (midScreenX - curPan.x) / curZoom,
+      midCanvasY: (midScreenY - curPan.y) / curZoom,
     };
     dragRef.current = null;
+    liveStrokeRef.current = null;
     setLiveStroke(null);
+    liveArrowRef.current = null;
     setLiveArrow(null);
+    portDragLineRef.current = null;
+    setPortDragLine(null);
     return true;
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent) => {
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (startPinchIfTwoPointers()) return;
+    if (startPinchIfTwoPointers()) {
+      captureBoardPointer(e.pointerId);
+      return;
+    }
 
+    lastDragMovedRef.current = false;
     const target = e.target as HTMLElement;
     const isBg = target === e.currentTarget || Boolean(target.dataset.canvasBg);
 
     if (tool === 'draw') {
       const pt = toCanvasCoords(e.clientX, e.clientY);
-      setLiveStroke([pt]);
+      const next = [pt];
+      liveStrokeRef.current = next;
+      setLiveStroke(next);
       dragRef.current = {
         kind: 'draw',
         startClientX: e.clientX,
@@ -295,12 +655,15 @@ export const VisualCanvas: React.FC<{
         origY: 0,
         moved: false,
       };
+      captureBoardPointer(e.pointerId);
       return;
     }
 
     if (tool === 'arrow') {
       const pt = toCanvasCoords(e.clientX, e.clientY);
-      setLiveArrow({ x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
+      const next = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+      liveArrowRef.current = next;
+      setLiveArrow(next);
       dragRef.current = {
         kind: 'arrow',
         startClientX: e.clientX,
@@ -309,21 +672,25 @@ export const VisualCanvas: React.FC<{
         origY: pt.y,
         moved: false,
       };
+      captureBoardPointer(e.pointerId);
       return;
     }
 
     if (!isBg) return;
     setSelectedId(null);
     if (editingId) setEditingId(null);
+    if (editingLineKey) setEditingLineKey(null);
+    if (hoveredLineKey) setHoveredLineKey(null);
 
     dragRef.current = {
       kind: 'pan',
       startClientX: e.clientX,
       startClientY: e.clientY,
-      origX: pan.x,
-      origY: pan.y,
+      origX: panRef.current.x,
+      origY: panRef.current.y,
       moved: false,
     };
+    captureBoardPointer(e.pointerId);
   };
 
   const cancelHoverClear = () => {
@@ -353,13 +720,16 @@ export const VisualCanvas: React.FC<{
   };
 
   const commitLineEdit = (kind: 'edge' | 'arrow', id: string) => {
+    cancelHoverClear();
     const trimmed = lineDraft.trim();
     if (kind === 'edge') {
       updateCanvasEdge(id, { label: trimmed || undefined });
     } else {
       updateCanvasArrow(id, { label: trimmed || undefined });
     }
-    setEditingLineKey((cur) => (cur === `${kind}:${id}` ? null : cur));
+    const key = `${kind}:${id}`;
+    setEditingLineKey((cur) => (cur === key ? null : cur));
+    setHoveredLineKey((cur) => (cur === key ? null : cur));
   };
 
   const handleCanvasDoubleClick = (e: React.MouseEvent) => {
@@ -385,15 +755,15 @@ export const VisualCanvas: React.FC<{
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (startPinchIfTwoPointers()) {
       e.stopPropagation();
+      captureBoardPointer(e.pointerId);
       return;
     }
 
+    lastDragMovedRef.current = false;
     if (tool === 'draw' || tool === 'arrow' || editingId === node.id) return;
     e.stopPropagation();
 
     if (tool === 'erase') {
-      deleteCanvasNode(node.id);
-      if (selectedId === node.id) setSelectedId(null);
       return;
     }
 
@@ -402,13 +772,7 @@ export const VisualCanvas: React.FC<{
         setConnectFromId(node.id);
         notify('Tap target card to connect.', 'info');
       } else if (connectFromId !== node.id) {
-        addCanvasEdge({
-          productId: product.id,
-          categoryId,
-          fromNodeId: connectFromId,
-          toNodeId: node.id,
-          style: 'solid',
-        });
+        connectNodes(connectFromId, node.id);
         setConnectFromId(null);
         setTool('move');
       } else {
@@ -430,10 +794,19 @@ export const VisualCanvas: React.FC<{
   };
 
   const handlePortPointerDown = (e: React.PointerEvent, node: CanvasNode, ox: number, oy: number) => {
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (startPinchIfTwoPointers()) {
+      e.stopPropagation();
+      captureBoardPointer(e.pointerId);
+      return;
+    }
     e.stopPropagation();
-    const x1 = node.x + ox;
-    const y1 = node.y + oy;
-    setPortDragLine({ fromId: node.id, x1, y1, x2: x1, y2: y1 });
+    const pos = getNodePos(node);
+    const x1 = pos.x + ox;
+    const y1 = pos.y + oy;
+    const nextLine = { fromId: node.id, x1, y1, x2: x1, y2: y1 };
+    portDragLineRef.current = nextLine;
+    setPortDragLine(nextLine);
     dragRef.current = {
       kind: 'port',
       nodeId: node.id,
@@ -443,6 +816,7 @@ export const VisualCanvas: React.FC<{
       origY: y1,
       moved: false,
     };
+    captureBoardPointer(e.pointerId);
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
@@ -476,72 +850,46 @@ export const VisualCanvas: React.FC<{
     if (d.kind === 'pan') {
       setPan({ x: d.origX + dx, y: d.origY + dy });
     } else if (d.kind === 'node' && d.nodeId) {
-      updateCanvasNode(d.nodeId, {
-        x: Math.max(0, Math.round(d.origX + dx / zoom)),
-        y: Math.max(0, Math.round(d.origY + dy / zoom)),
-      });
+      if (d.moved && !boardRef.current?.hasPointerCapture?.(e.pointerId)) {
+        captureBoardPointer(e.pointerId);
+      }
+      const nextPos = {
+        id: d.nodeId,
+        x: Math.max(0, Math.round(d.origX + dx / zoomRef.current)),
+        y: Math.max(0, Math.round(d.origY + dy / zoomRef.current)),
+      };
+      draggingPosRef.current = nextPos;
+      setDraggingPos(nextPos);
     } else if (d.kind === 'draw') {
       const pt = toCanvasCoords(e.clientX, e.clientY);
-      setLiveStroke((prev) => (prev ? [...prev, pt] : [pt]));
+      const prev = liveStrokeRef.current;
+      if (!prev || prev.length === 0) {
+        const next = [pt];
+        liveStrokeRef.current = next;
+        setLiveStroke(next);
+      } else {
+        const last = prev[prev.length - 1];
+        if (last.x !== pt.x || last.y !== pt.y) {
+          const next = [...prev, pt];
+          liveStrokeRef.current = next;
+          setLiveStroke(next);
+        }
+      }
     } else if (d.kind === 'arrow') {
       const pt = toCanvasCoords(e.clientX, e.clientY);
-      setLiveArrow({ x1: d.origX, y1: d.origY, x2: pt.x, y2: pt.y });
-    } else if (d.kind === 'port' && portDragLine) {
+      const next = { x1: d.origX, y1: d.origY, x2: pt.x, y2: pt.y };
+      liveArrowRef.current = next;
+      setLiveArrow(next);
+    } else if (d.kind === 'port' && portDragLineRef.current) {
       const pt = toCanvasCoords(e.clientX, e.clientY);
-      setPortDragLine({ ...portDragLine, x2: pt.x, y2: pt.y });
+      const next = { ...portDragLineRef.current, x2: pt.x, y2: pt.y };
+      portDragLineRef.current = next;
+      setPortDragLine(next);
     }
   };
 
   const handlePointerUp = (e: React.PointerEvent) => {
-    pointersRef.current.delete(e.pointerId);
-    if (pointersRef.current.size < 2) {
-      pinchRef.current = null;
-    }
-
-    const d = dragRef.current;
-    if (d?.kind === 'draw' && liveStroke && liveStroke.length > 1) {
-      addCanvasStroke({
-        productId: product.id,
-        categoryId,
-        points: liveStroke,
-        color: penColor,
-        width: 3,
-      });
-    }
-    if (d?.kind === 'arrow' && liveArrow && Math.hypot(liveArrow.x2 - liveArrow.x1, liveArrow.y2 - liveArrow.y1) > 12) {
-      addCanvasArrow({
-        productId: product.id,
-        categoryId,
-        x1: liveArrow.x1,
-        y1: liveArrow.y1,
-        x2: liveArrow.x2,
-        y2: liveArrow.y2,
-        color: penColor,
-      });
-    }
-    if (d?.kind === 'port' && portDragLine) {
-      const target = nodes.find(
-        (n) =>
-          n.id !== portDragLine.fromId &&
-          portDragLine.x2 >= n.x - 16 &&
-          portDragLine.x2 <= n.x + CARD_W + 16 &&
-          portDragLine.y2 >= n.y - 16 &&
-          portDragLine.y2 <= n.y + CARD_MIN_H + 60,
-      );
-      if (target) {
-        addCanvasEdge({
-          productId: product.id,
-          categoryId,
-          fromNodeId: portDragLine.fromId,
-          toNodeId: target.id,
-          style: 'solid',
-        });
-      }
-    }
-    setLiveStroke(null);
-    setLiveArrow(null);
-    setPortDragLine(null);
-    dragRef.current = null;
+    finishPointerInteraction(e.pointerId);
   };
 
   const createNoteCard = (type: CanvasNodeType = 'box') => {
@@ -556,7 +904,7 @@ export const VisualCanvas: React.FC<{
       y: Math.max(16, Math.round((60 - pan.y + offset) / zoom)),
       customFields: [],
     });
-    setTool('move');
+    selectTool('move');
     setSelectedId(created.id);
     setEditingId(created.id);
   };
@@ -564,26 +912,30 @@ export const VisualCanvas: React.FC<{
   const handleImageDropOrUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     let i = 0;
-    for (const file of Array.from(files)) {
-      const uploaded = await uploadAsset(file, {
-        title: file.name.replace(/\.[^.]+$/, ''),
-        productId: product.id,
-        categoryId,
-      });
-      addCanvasNode({
-        productId: product.id,
-        categoryId,
-        type: uploaded.kind === 'image' ? 'image' : 'note',
-        title: uploaded.title,
-        body: '',
-        x: Math.max(20, Math.round((90 - pan.x + i * 30) / zoom)),
-        y: Math.max(20, Math.round((90 - pan.y + i * 30) / zoom)),
-        linkedAssetId: uploaded.id,
-        customFields: [],
-      });
-      i++;
+    try {
+      for (const file of Array.from(files)) {
+        const uploaded = await uploadAsset(file, {
+          title: file.name.replace(/\.[^.]+$/, ''),
+          productId: product.id,
+          categoryId,
+        });
+        addCanvasNode({
+          productId: product.id,
+          categoryId,
+          type: uploaded.kind === 'image' ? 'image' : 'note',
+          title: uploaded.title,
+          body: '',
+          x: Math.max(20, Math.round((90 - pan.x + i * 30) / zoom)),
+          y: Math.max(20, Math.round((90 - pan.y + i * 30) / zoom)),
+          linkedAssetId: uploaded.id,
+          customFields: [],
+        });
+        i++;
+      }
+      notify('Saved onto canvas.', 'success');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to upload file.', 'error');
     }
-    notify('Saved onto canvas.', 'success');
   };
 
   const handleAddLinkCard = (e: React.FormEvent) => {
@@ -601,18 +953,13 @@ export const VisualCanvas: React.FC<{
       categoryId,
       type: 'link',
       title: res.title,
-      body: res.takeaway || res.url,
+      body: res.takeaway || '',
       x: Math.max(20, Math.round((100 - pan.x) / zoom)),
       y: Math.max(20, Math.round((100 - pan.y) / zoom)),
       linkedResourceId: res.id,
-      customFields: res.url
-        ? [{ id: createId('cf'), label: 'URL', value: res.url, type: 'url' }]
-        : [],
+      customFields: [],
     });
-    setLinkUrl('');
-    setLinkTitle('');
-    setLinkNote('');
-    setLinkModalOpen(false);
+    closeLinkModal();
     notify('Web link added to canvas.', 'success');
   };
 
@@ -629,6 +976,9 @@ export const VisualCanvas: React.FC<{
     updateCanvasNode(node.id, { customFields: next });
   };
 
+  const lineHitStrokeWidth = Math.max(20, 24 / zoom);
+  const svgLinesInteractive = tool === 'move' || tool === 'erase';
+
   return (
     <div
       className={fullscreen ? 'fixed inset-0 z-50 flex flex-col p-2.5 sm:p-4 gap-2.5' : 'space-y-2.5'}
@@ -642,10 +992,7 @@ export const VisualCanvas: React.FC<{
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() => {
-              setTool('move');
-              setConnectFromId(null);
-            }}
+            onClick={() => selectTool('move')}
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-medium cursor-pointer whitespace-nowrap shrink-0"
             style={{
               backgroundColor: tool === 'move' ? 'var(--gd-navy)' : 'transparent',
@@ -660,10 +1007,7 @@ export const VisualCanvas: React.FC<{
           <div data-tour="canvas-draw" className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => {
-                setTool(tool === 'draw' ? 'move' : 'draw');
-                setEditingId(null);
-              }}
+              onClick={() => selectTool(tool === 'draw' ? 'move' : 'draw')}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-medium cursor-pointer whitespace-nowrap shrink-0"
               style={{
                 backgroundColor: tool === 'draw' ? 'var(--gd-navy)' : 'transparent',
@@ -677,10 +1021,7 @@ export const VisualCanvas: React.FC<{
 
             <button
               type="button"
-              onClick={() => {
-                setTool(tool === 'arrow' ? 'move' : 'arrow');
-                setEditingId(null);
-              }}
+              onClick={() => selectTool(tool === 'arrow' ? 'move' : 'arrow')}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-medium cursor-pointer whitespace-nowrap shrink-0"
               style={{
                 backgroundColor: tool === 'arrow' ? 'var(--gd-navy)' : 'transparent',
@@ -702,6 +1043,7 @@ export const VisualCanvas: React.FC<{
                   type="button"
                   onClick={() => setPenColor(c.hex)}
                   title={c.name}
+                  aria-label={`Pen color ${c.name}`}
                   className="w-4 h-4 rounded-full cursor-pointer shrink-0"
                   style={{
                     backgroundColor: c.hex,
@@ -715,7 +1057,7 @@ export const VisualCanvas: React.FC<{
 
           <button
             type="button"
-            onClick={() => setTool(tool === 'erase' ? 'move' : 'erase')}
+            onClick={() => selectTool(tool === 'erase' ? 'move' : 'erase')}
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-medium cursor-pointer whitespace-nowrap shrink-0"
             style={{
               backgroundColor: tool === 'erase' ? '#B91C1C' : 'transparent',
@@ -726,6 +1068,25 @@ export const VisualCanvas: React.FC<{
             <Eraser className="w-3.5 h-3.5" />
             <span>Erase</span>
           </button>
+
+          {strokes.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                setPendingDelete({
+                  kind: 'clear_strokes',
+                  label: `${strokes.length} pen drawing${strokes.length > 1 ? 's' : ''}`,
+                })
+              }
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-medium cursor-pointer whitespace-nowrap shrink-0 hover:text-red-500"
+              style={{ borderColor: 'var(--gd-border)' }}
+              title="Clear Pen Drawings"
+              aria-label="Clear Pen Drawings"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clear Drawings</span>
+            </button>
+          )}
 
           <div className="h-4 w-px mx-0.5 shrink-0" style={{ backgroundColor: 'var(--gd-border)' }} />
 
@@ -767,16 +1128,16 @@ export const VisualCanvas: React.FC<{
             multiple
             accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
             className="hidden"
-            onChange={(e) => handleImageDropOrUpload(e.target.files)}
+            onChange={(e) => {
+              void handleImageDropOrUpload(e.target.files);
+              e.target.value = '';
+            }}
           />
 
           <button
             type="button"
             data-tour="canvas-connect"
-            onClick={() => {
-              setTool(tool === 'connect' ? 'move' : 'connect');
-              setConnectFromId(null);
-            }}
+            onClick={() => selectTool(tool === 'connect' ? 'move' : 'connect')}
             className="px-2.5 py-1.5 rounded-xl border cursor-pointer whitespace-nowrap shrink-0"
             style={{
               backgroundColor: tool === 'connect' ? 'var(--gd-gold-soft)' : 'transparent',
@@ -796,6 +1157,7 @@ export const VisualCanvas: React.FC<{
             className="p-1.5 rounded-lg border cursor-pointer shrink-0"
             style={{ borderColor: 'var(--gd-border)' }}
             title="Zoom out"
+            aria-label="Zoom out"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
@@ -807,6 +1169,7 @@ export const VisualCanvas: React.FC<{
             }}
             className="px-2 py-1 rounded-lg border font-mono cursor-pointer whitespace-nowrap shrink-0"
             style={{ borderColor: 'var(--gd-border)' }}
+            title="Reset zoom & pan"
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -816,6 +1179,7 @@ export const VisualCanvas: React.FC<{
             className="p-1.5 rounded-lg border cursor-pointer shrink-0"
             style={{ borderColor: 'var(--gd-border)' }}
             title="Zoom in"
+            aria-label="Zoom in"
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
@@ -845,12 +1209,11 @@ export const VisualCanvas: React.FC<{
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        onWheel={handleWheelZoom}
         onDoubleClick={handleCanvasDoubleClick}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
-          handleImageDropOrUpload(e.dataTransfer.files);
+          void handleImageDropOrUpload(e.dataTransfer.files);
         }}
         className={`rounded-2xl border gd-canvas-grid relative overflow-hidden touch-none select-none ${
           fullscreen ? 'flex-1' : 'h-[520px] sm:h-[580px]'
@@ -912,10 +1275,14 @@ export const VisualCanvas: React.FC<{
               const from = nodes.find((n) => n.id === edge.fromNodeId);
               const to = nodes.find((n) => n.id === edge.toNodeId);
               if (!from || !to) return null;
-              const x1 = from.x + CARD_W / 2;
-              const y1 = from.y + CARD_MIN_H / 2;
-              const x2 = to.x + CARD_W / 2;
-              const y2 = to.y + CARD_MIN_H / 2;
+              const fromPos = getNodePos(from);
+              const toPos = getNodePos(to);
+              const fromH = getNodeHeight(from.id);
+              const toH = getNodeHeight(to.id);
+              const x1 = fromPos.x + CARD_W / 2;
+              const y1 = fromPos.y + fromH / 2;
+              const x2 = toPos.x + CARD_W / 2;
+              const y2 = toPos.y + toH / 2;
               const c1x = x1 + (x2 - x1) * 0.4;
               const c2x = x2 - (x2 - x1) * 0.4;
               const lineKey = `edge:${edge.id}`;
@@ -925,20 +1292,31 @@ export const VisualCanvas: React.FC<{
                 <g
                   key={edge.id}
                   onMouseEnter={() => {
-                    if (tool === 'move' || tool === 'connect') enterLineHover(lineKey);
+                    if (tool === 'move') enterLineHover(lineKey);
                   }}
                   onMouseLeave={() => leaveLineHover(lineKey)}
                   onPointerDown={(ev) => {
+                    pointersRef.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+                    if (pointersRef.current.size >= 2 || startPinchIfTwoPointers()) {
+                      captureBoardPointer(ev.pointerId);
+                      return;
+                    }
                     if (tool !== 'draw' && tool !== 'arrow') ev.stopPropagation();
                   }}
                   onClick={(ev) => {
+                    if (tool === 'draw' || tool === 'arrow' || tool === 'connect') return;
                     ev.stopPropagation();
-                    if (tool === 'erase') deleteCanvasEdge(edge.id);
-                    else if (tool !== 'draw' && tool !== 'arrow') {
+                    if (tool === 'erase') {
+                      setPendingDelete({
+                        kind: 'edge',
+                        id: edge.id,
+                        label: edge.label || 'connector line',
+                      });
+                    } else if (tool === 'move') {
                       startEditLine(lineKey, edge.label);
                     }
                   }}
-                  style={{ cursor: tool === 'erase' ? 'pointer' : tool === 'move' ? 'pointer' : 'default' }}
+                  style={{ cursor: tool === 'erase' || tool === 'move' ? 'pointer' : 'default' }}
                 >
                   <path
                     d={`M ${x1} ${y1} C ${c1x} ${y1}, ${c2x} ${y2}, ${x2} ${y2}`}
@@ -952,9 +1330,9 @@ export const VisualCanvas: React.FC<{
                   <path
                     d={`M ${x1} ${y1} C ${c1x} ${y1}, ${c2x} ${y2}, ${x2} ${y2}`}
                     stroke="transparent"
-                    strokeWidth="22"
+                    strokeWidth={lineHitStrokeWidth}
                     fill="none"
-                    pointerEvents="stroke"
+                    pointerEvents={svgLinesInteractive ? 'stroke' : 'none'}
                   />
                 </g>
               );
@@ -969,20 +1347,31 @@ export const VisualCanvas: React.FC<{
                 <g
                   key={ar.id}
                   onMouseEnter={() => {
-                    if (tool === 'move' || tool === 'connect') enterLineHover(lineKey);
+                    if (tool === 'move') enterLineHover(lineKey);
                   }}
                   onMouseLeave={() => leaveLineHover(lineKey)}
                   onPointerDown={(ev) => {
+                    pointersRef.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+                    if (pointersRef.current.size >= 2 || startPinchIfTwoPointers()) {
+                      captureBoardPointer(ev.pointerId);
+                      return;
+                    }
                     if (tool !== 'draw' && tool !== 'arrow') ev.stopPropagation();
                   }}
                   onClick={(ev) => {
+                    if (tool === 'draw' || tool === 'arrow' || tool === 'connect') return;
                     ev.stopPropagation();
-                    if (tool === 'erase') deleteCanvasArrow(ar.id);
-                    else if (tool !== 'draw' && tool !== 'arrow') {
+                    if (tool === 'erase') {
+                      setPendingDelete({
+                        kind: 'arrow',
+                        id: ar.id,
+                        label: ar.label || 'arrow',
+                      });
+                    } else if (tool === 'move') {
                       startEditLine(lineKey, ar.label);
                     }
                   }}
-                  style={{ cursor: tool === 'erase' ? 'pointer' : tool === 'move' ? 'pointer' : 'default' }}
+                  style={{ cursor: tool === 'erase' || tool === 'move' ? 'pointer' : 'default' }}
                 >
                   <line
                     x1={ar.x1}
@@ -1002,8 +1391,8 @@ export const VisualCanvas: React.FC<{
                     x2={ar.x2}
                     y2={ar.y2}
                     stroke="transparent"
-                    strokeWidth="22"
-                    pointerEvents="stroke"
+                    strokeWidth={lineHitStrokeWidth}
+                    pointerEvents={svgLinesInteractive ? 'stroke' : 'none'}
                   />
                 </g>
               );
@@ -1041,9 +1430,18 @@ export const VisualCanvas: React.FC<{
             {strokes.map((st) => (
               <g
                 key={st.id}
+                onPointerDown={(ev) => {
+                  pointersRef.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+                  if (pointersRef.current.size >= 2 || startPinchIfTwoPointers()) {
+                    captureBoardPointer(ev.pointerId);
+                    return;
+                  }
+                  if (tool === 'erase') ev.stopPropagation();
+                }}
                 onClick={(ev) => {
+                  if (tool !== 'erase') return;
                   ev.stopPropagation();
-                  if (tool === 'erase') deleteCanvasStroke(st.id);
+                  deleteCanvasStroke(st.id);
                 }}
                 style={{ cursor: tool === 'erase' ? 'pointer' : 'default' }}
               >
@@ -1059,9 +1457,9 @@ export const VisualCanvas: React.FC<{
                 <path
                   d={pointsToPath(st.points)}
                   stroke="transparent"
-                  strokeWidth={18}
+                  strokeWidth={lineHitStrokeWidth}
                   fill="none"
-                  pointerEvents="stroke"
+                  pointerEvents={tool === 'erase' ? 'stroke' : 'none'}
                 />
               </g>
             ))}
@@ -1083,6 +1481,8 @@ export const VisualCanvas: React.FC<{
             const meta = NODE_BADGE[node.type] || NODE_BADGE.box;
             const isSelected = node.id === selectedId || node.id === connectFromId;
             const isEditing = node.id === editingId;
+            const pos = getNodePos(node);
+            const cardH = getNodeHeight(node.id);
             const linkedAsset = node.linkedAssetId
               ? data.assets.find((a) => a.id === node.linkedAssetId)
               : undefined;
@@ -1093,7 +1493,19 @@ export const VisualCanvas: React.FC<{
             return (
               <div
                 key={node.id}
+                ref={getCardRefCallback(node.id)}
+                data-node-id={node.id}
                 onPointerDown={(e) => handleCardPointerDown(e, node)}
+                onClick={(e) => {
+                  if (tool === 'erase') {
+                    e.stopPropagation();
+                    setPendingDelete({
+                      kind: 'node',
+                      id: node.id,
+                      label: node.title || 'Untitled Note',
+                    });
+                  }
+                }}
                 onDoubleClick={(e) => {
                   e.stopPropagation();
                   if (tool === 'move') {
@@ -1103,14 +1515,20 @@ export const VisualCanvas: React.FC<{
                 }}
                 className="group absolute rounded-2xl p-3 border shadow-sm flex flex-col gap-2 transition-shadow"
                 style={{
-                  left: node.x,
-                  top: node.y,
+                  left: pos.x,
+                  top: pos.y,
                   width: CARD_W,
                   minHeight: CARD_MIN_H,
+                  zIndex: isEditing ? 35 : isSelected ? 25 : 10,
                   backgroundColor: 'var(--gd-card)',
                   borderColor: isSelected ? '#C89B3C' : meta.border,
                   boxShadow: isSelected ? '0 0 0 2px rgba(200,155,60,0.35)' : undefined,
-                  cursor: tool === 'move' && !isEditing ? 'grab' : 'default',
+                  cursor:
+                    tool === 'erase'
+                      ? 'pointer'
+                      : tool === 'move' && !isEditing
+                        ? 'grab'
+                        : 'default',
                 }}
               >
                 {tool === 'move' && !isEditing && (
@@ -1123,21 +1541,21 @@ export const VisualCanvas: React.FC<{
                       style={{ backgroundColor: '#C89B3C' }}
                     />
                     <div
-                      onPointerDown={(e) => handlePortPointerDown(e, node, CARD_W, CARD_MIN_H / 2)}
+                      onPointerDown={(e) => handlePortPointerDown(e, node, CARD_W, cardH / 2)}
                       className={`absolute top-1/2 -right-1.5 -translate-y-1/2 w-3 h-3 rounded-full border border-white cursor-crosshair transition-opacity ${
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                       style={{ backgroundColor: '#C89B3C' }}
                     />
                     <div
-                      onPointerDown={(e) => handlePortPointerDown(e, node, CARD_W / 2, CARD_MIN_H)}
+                      onPointerDown={(e) => handlePortPointerDown(e, node, CARD_W / 2, cardH)}
                       className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full border border-white cursor-crosshair transition-opacity ${
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                       style={{ backgroundColor: '#C89B3C' }}
                     />
                     <div
-                      onPointerDown={(e) => handlePortPointerDown(e, node, 0, CARD_MIN_H / 2)}
+                      onPointerDown={(e) => handlePortPointerDown(e, node, 0, cardH / 2)}
                       className={`absolute top-1/2 -left-1.5 -translate-y-1/2 w-3 h-3 rounded-full border border-white cursor-crosshair transition-opacity ${
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
@@ -1150,6 +1568,7 @@ export const VisualCanvas: React.FC<{
                   {isEditing ? (
                     <select
                       value={node.type}
+                      onPointerDown={(e) => e.stopPropagation()}
                       onChange={(e) => updateCanvasNode(node.id, { type: e.target.value as CanvasNodeType })}
                       className="px-1.5 py-0.5 rounded text-[10px] border bg-transparent"
                       style={{ borderColor: 'var(--gd-border)' }}
@@ -1171,25 +1590,33 @@ export const VisualCanvas: React.FC<{
                   )}
 
                   {isSelected && (
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1" onPointerDown={(e) => e.stopPropagation()}>
                       <button
                         type="button"
+                        onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
                           e.stopPropagation();
                           setEditingId(isEditing ? null : node.id);
                         }}
+                        aria-label={isEditing ? 'Done editing card' : 'Edit card'}
                         className="px-1.5 py-0.5 rounded text-[10px] font-semibold cursor-pointer"
                         style={{ backgroundColor: 'var(--gd-subtle)', color: 'var(--gd-text)' }}
                       >
-                        {isEditing ? <Check className="w-3 h-3 text-emerald-600" /> : 'Edit'}
+                        {isEditing ? <Check className="w-3 h-3 text-emerald-500" /> : 'Edit'}
                       </button>
                       <button
                         type="button"
+                        onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
                           e.stopPropagation();
-                          deleteCanvasNode(node.id);
-                          setSelectedId(null);
+                          setPendingDelete({
+                            kind: 'node',
+                            id: node.id,
+                            label: node.title || 'Untitled Note',
+                          });
                         }}
+                        aria-label="Delete card"
+                        title="Delete card"
                         className="p-0.5 rounded hover:text-red-500 cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
@@ -1199,13 +1626,36 @@ export const VisualCanvas: React.FC<{
                 </div>
 
                 {linkedAsset && (
-                  <div className="rounded-lg overflow-hidden border" style={{ borderColor: 'var(--gd-border)' }}>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      if (tool === 'erase' || tool === 'connect' || tool === 'draw' || tool === 'arrow') return;
+                      if (lastDragMovedRef.current) return;
+                      e.stopPropagation();
+                      setLightboxAsset(linkedAsset);
+                    }}
+                    className="rounded-lg overflow-hidden border block w-full text-left cursor-pointer hover:opacity-90"
+                    style={{ borderColor: 'var(--gd-border)' }}
+                    title={`Open ${linkedAsset.filename}`}
+                    aria-label={`Preview or download ${linkedAsset.filename}`}
+                  >
                     <AssetPreview asset={linkedAsset} className="w-full h-24 object-cover" />
-                  </div>
+                  </button>
                 )}
 
                 {isEditing ? (
-                  <div className="space-y-2 text-xs" onPointerDown={(e) => e.stopPropagation()}>
+                  <div
+                    className="space-y-2 text-xs touch-auto select-text"
+                    onPointerDown={(e) => {
+                      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                      if (pointersRef.current.size >= 2 || startPinchIfTwoPointers()) {
+                        captureBoardPointer(e.pointerId);
+                        return;
+                      }
+                      if (tool === 'draw' || tool === 'arrow') return;
+                      e.stopPropagation();
+                    }}
+                  >
                     <input
                       autoFocus
                       type="text"
@@ -1224,7 +1674,7 @@ export const VisualCanvas: React.FC<{
                       style={{ borderColor: 'var(--gd-border)' }}
                     />
                     {(node.customFields || []).map((cf) => (
-                      <div key={cf.id} className="flex gap-1 items-center">
+                      <div key={cf.id} className="flex gap-1 items-center min-w-0">
                         <input
                           type="text"
                           value={cf.label}
@@ -1260,7 +1710,8 @@ export const VisualCanvas: React.FC<{
                               customFields: node.customFields.filter((x) => x.id !== cf.id),
                             })
                           }
-                          className="text-red-500 cursor-pointer"
+                          aria-label="Remove field"
+                          className="text-red-500 cursor-pointer shrink-0"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -1278,24 +1729,35 @@ export const VisualCanvas: React.FC<{
                   </div>
                 ) : (
                   <>
-                    <div className="text-xs font-semibold leading-snug">{node.title}</div>
+                    <div className="text-xs font-semibold leading-snug break-words">{node.title}</div>
                     {node.body && (
-                      <div className="text-[11px] whitespace-pre-line leading-relaxed" style={{ color: 'var(--gd-muted)' }}>
+                      <div
+                        className="text-[11px] whitespace-pre-line leading-relaxed break-words"
+                        style={{ color: 'var(--gd-muted)' }}
+                      >
                         {node.body}
                       </div>
                     )}
                     {linkedLink && linkedLink.url && (
-                      <a
-                        href={linkedLink.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 text-[11px] underline"
-                        style={{ color: '#2563EB' }}
-                      >
-                        <ExternalLink className="w-3 h-3" />
-                        <span className="truncate">{linkedLink.domain || linkedLink.url}</span>
-                      </a>
+                      isSafeHttpUrl(linkedLink.url) ? (
+                        <a
+                          href={linkedLink.url.trim()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 text-[11px] underline min-w-0"
+                          style={{ color: '#2563EB' }}
+                        >
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{linkedLink.domain || linkedLink.url}</span>
+                        </a>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] min-w-0" style={{ color: 'var(--gd-muted)' }}>
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{linkedLink.domain || linkedLink.url}</span>
+                        </span>
+                      )
                     )}
                     {node.customFields && node.customFields.length > 0 && (
                       <div
@@ -1303,9 +1765,25 @@ export const VisualCanvas: React.FC<{
                         style={{ borderColor: 'var(--gd-border)' }}
                       >
                         {node.customFields.map((cf) => (
-                          <div key={cf.id} className="flex justify-between gap-2">
-                            <span style={{ color: 'var(--gd-muted)' }}>{cf.label}</span>
-                            <span className="font-semibold">{cf.value}</span>
+                          <div key={cf.id} className="flex justify-between gap-2 min-w-0">
+                            <span className="min-w-0 break-words" style={{ color: 'var(--gd-muted)' }}>
+                              {cf.label}
+                            </span>
+                            {cf.type === 'url' && isSafeHttpUrl(cf.value) ? (
+                              <a
+                                href={cf.value.trim()}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onClick={(e) => e.stopPropagation()}
+                                className="font-semibold underline min-w-0 break-all text-right"
+                                style={{ color: 'var(--gd-gold-strong)' }}
+                              >
+                                {cf.value}
+                              </a>
+                            ) : (
+                              <span className="font-semibold min-w-0 break-words text-right">{cf.value}</span>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -1315,19 +1793,24 @@ export const VisualCanvas: React.FC<{
               </div>
             );
           })}
+
           {/* Line & Arrow Midpoint Labels — Hover to reveal, Click to type inline */}
           {[
             ...edges.flatMap((edge) => {
               const from = nodes.find((n) => n.id === edge.fromNodeId);
               const to = nodes.find((n) => n.id === edge.toNodeId);
               if (!from || !to) return [];
+              const fromPos = getNodePos(from);
+              const toPos = getNodePos(to);
+              const fromH = getNodeHeight(from.id);
+              const toH = getNodeHeight(to.id);
               return [
                 {
                   kind: 'edge' as const,
                   id: edge.id,
                   key: `edge:${edge.id}`,
-                  midX: (from.x + CARD_W / 2 + to.x + CARD_W / 2) / 2,
-                  midY: (from.y + CARD_MIN_H / 2 + to.y + CARD_MIN_H / 2) / 2,
+                  midX: (fromPos.x + CARD_W / 2 + toPos.x + CARD_W / 2) / 2,
+                  midY: (fromPos.y + fromH / 2 + toPos.y + toH / 2) / 2,
                   label: edge.label || '',
                   style: edge.style || 'solid',
                 },
@@ -1352,21 +1835,41 @@ export const VisualCanvas: React.FC<{
             return (
               <div
                 key={item.key}
-                onPointerDown={(e) => e.stopPropagation()}
-                onMouseEnter={() => enterLineHover(item.key)}
+                onPointerDown={(e) => {
+                  pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                  if (pointersRef.current.size >= 2 || startPinchIfTwoPointers()) {
+                    captureBoardPointer(e.pointerId);
+                    return;
+                  }
+                  if (tool === 'draw' || tool === 'arrow') return;
+                  e.stopPropagation();
+                }}
+                onMouseEnter={() => {
+                  if (tool === 'move') enterLineHover(item.key);
+                }}
                 onMouseLeave={() => leaveLineHover(item.key)}
-                onClick={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  if (tool === 'draw' || tool === 'arrow' || tool === 'connect') return;
+                  e.stopPropagation();
+                }}
                 style={{
                   left: item.midX,
                   top: item.midY,
                   transform: 'translate(-50%, -50%)',
-                  zIndex: isEditingLine ? 40 : isHovered ? 30 : 20,
+                  zIndex: isEditingLine ? 45 : isHovered ? 40 : 18,
+                  pointerEvents: tool === 'draw' || tool === 'arrow' || tool === 'connect' ? 'none' : undefined,
                 }}
                 className="absolute"
               >
                 {isEditingLine ? (
                   <div
-                    className="flex items-center gap-1 px-2 py-1 rounded-lg border shadow-lg"
+                    onBlur={(e) => {
+                      if (lineActionPointerRef.current) return;
+                      const nextFocus = e.relatedTarget as Node | null;
+                      if (nextFocus && e.currentTarget.contains(nextFocus)) return;
+                      commitLineEdit(item.kind, item.id);
+                    }}
+                    className="flex items-center gap-1 px-2 py-1 rounded-lg border shadow-lg touch-auto select-text"
                     style={{ backgroundColor: '#0F1D36', borderColor: '#E0B85C' }}
                   >
                     <input
@@ -1380,18 +1883,26 @@ export const VisualCanvas: React.FC<{
                           commitLineEdit(item.kind, item.id);
                         } else if (e.key === 'Escape') {
                           e.preventDefault();
+                          e.stopPropagation();
+                          cancelHoverClear();
                           setEditingLineKey(null);
+                          setHoveredLineKey(null);
                         }
                       }}
-                      onBlur={() => commitLineEdit(item.kind, item.id)}
                       placeholder="Type label..."
                       className="w-28 sm:w-36 bg-transparent outline-none text-[11px] font-semibold"
                       style={{ color: '#E0B85C' }}
                     />
                     <button
                       type="button"
-                      onMouseDown={(e) => e.preventDefault()}
+                      onPointerDown={() => {
+                        lineActionPointerRef.current = true;
+                        window.setTimeout(() => {
+                          lineActionPointerRef.current = false;
+                        }, 350);
+                      }}
                       onClick={() => {
+                        lineActionPointerRef.current = false;
                         const nextStyle = item.style === 'dashed' ? 'solid' : 'dashed';
                         if (item.kind === 'edge') updateCanvasEdge(item.id, { style: nextStyle });
                         else updateCanvasArrow(item.id, { style: nextStyle });
@@ -1404,28 +1915,50 @@ export const VisualCanvas: React.FC<{
                           item.style === 'dashed' ? 'rgba(224,184,92,0.18)' : 'transparent',
                       }}
                       title="Toggle solid / dashed line"
+                      aria-label="Toggle solid or dashed line"
                     >
                       {item.style === 'dashed' ? '---' : '—'}
                     </button>
                     <button
                       type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => commitLineEdit(item.kind, item.id)}
+                      onPointerDown={() => {
+                        lineActionPointerRef.current = true;
+                        window.setTimeout(() => {
+                          lineActionPointerRef.current = false;
+                        }, 350);
+                      }}
+                      onClick={() => {
+                        lineActionPointerRef.current = false;
+                        commitLineEdit(item.kind, item.id);
+                      }}
                       className="p-0.5 rounded cursor-pointer text-emerald-400 hover:bg-white/10"
                       title="Save label"
+                      aria-label="Save label"
                     >
                       <Check className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
-                      onMouseDown={(e) => e.preventDefault()}
+                      onPointerDown={() => {
+                        lineActionPointerRef.current = true;
+                        window.setTimeout(() => {
+                          lineActionPointerRef.current = false;
+                        }, 350);
+                      }}
                       onClick={() => {
-                        if (item.kind === 'edge') deleteCanvasEdge(item.id);
-                        else deleteCanvasArrow(item.id);
+                        lineActionPointerRef.current = false;
+                        cancelHoverClear();
                         setEditingLineKey(null);
+                        setHoveredLineKey(null);
+                        setPendingDelete({
+                          kind: item.kind,
+                          id: item.id,
+                          label: item.label || (item.kind === 'edge' ? 'connector line' : 'arrow'),
+                        });
                       }}
                       className="p-0.5 rounded cursor-pointer text-red-400 hover:bg-white/10"
                       title="Delete line"
+                      aria-label="Delete line"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -1433,22 +1966,34 @@ export const VisualCanvas: React.FC<{
                 ) : hasLabel ? (
                   <button
                     type="button"
-                    onClick={() => startEditLine(item.key, item.label)}
+                    onClick={() => {
+                      if (tool === 'erase') {
+                        setPendingDelete({
+                          kind: item.kind,
+                          id: item.id,
+                          label: item.label || (item.kind === 'edge' ? 'connector line' : 'arrow'),
+                        });
+                      } else if (tool === 'move') {
+                        startEditLine(item.key, item.label);
+                      }
+                    }}
                     className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold border cursor-pointer shadow-sm transition-all whitespace-nowrap"
                     style={{
                       backgroundColor: '#0F1D36',
                       color: '#E0B85C',
                       borderColor: isHovered ? '#E0B85C' : 'rgba(224,184,92,0.3)',
                     }}
-                    title="Click to edit label"
+                    title={tool === 'erase' ? 'Click to delete line' : 'Click to edit label'}
                   >
                     <span>{item.label}</span>
-                    {isHovered && <Pencil className="w-2.5 h-2.5 opacity-80" />}
+                    {isHovered && tool === 'move' && <Pencil className="w-2.5 h-2.5 opacity-80" />}
                   </button>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => startEditLine(item.key, '')}
+                    onClick={() => {
+                      if (tool === 'move') startEditLine(item.key, '');
+                    }}
                     className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold border border-dashed cursor-pointer shadow-md whitespace-nowrap"
                     style={{
                       backgroundColor: '#0F1D36',
@@ -1467,16 +2012,31 @@ export const VisualCanvas: React.FC<{
         </div>
       </div>
 
+      {/* Add Web Link Modal */}
       {linkModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+          onClick={closeLinkModal}
+        >
           <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="canvas-link-modal-title"
+            onClick={(e) => e.stopPropagation()}
             onSubmit={handleAddLinkCard}
             className="w-full max-w-sm rounded-2xl border p-4 shadow-xl space-y-3 text-xs"
             style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
           >
             <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold">Add Web Link</span>
-              <button type="button" onClick={() => setLinkModalOpen(false)} className="cursor-pointer">
+              <span id="canvas-link-modal-title" className="text-sm font-semibold">
+                Add Web Link
+              </span>
+              <button
+                type="button"
+                onClick={closeLinkModal}
+                className="p-1 cursor-pointer"
+                aria-label="Close modal"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1508,7 +2068,7 @@ export const VisualCanvas: React.FC<{
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setLinkModalOpen(false)}
+                onClick={closeLinkModal}
                 className="px-3 py-1.5 rounded-xl border cursor-pointer"
                 style={{ borderColor: 'var(--gd-border)' }}
               >
@@ -1526,6 +2086,143 @@ export const VisualCanvas: React.FC<{
           </form>
         </div>
       )}
+
+      {/* Safe In-App Attachment Lightbox */}
+      {lightboxAsset && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75"
+          onClick={() => setLightboxAsset(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="canvas-lightbox-title"
+            className="w-full max-w-3xl rounded-2xl border overflow-hidden max-h-[90vh] flex flex-col"
+            style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className="px-4 py-3 border-b flex items-center justify-between gap-2"
+              style={{ borderColor: 'var(--gd-border)' }}
+            >
+              <span id="canvas-lightbox-title" className="text-sm font-semibold truncate">
+                {lightboxAsset.title}
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                {lightboxUrl && (
+                  <a
+                    href={lightboxUrl}
+                    download={lightboxAsset.filename}
+                    className="px-3 py-1 rounded-lg border text-xs cursor-pointer inline-flex items-center gap-1"
+                    style={{ borderColor: 'var(--gd-border)' }}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setLightboxAsset(null)}
+                  className="p-1 cursor-pointer"
+                  aria-label="Close preview"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="p-4 overflow-auto flex-1 flex items-center justify-center">
+              {lightboxLoading ? (
+                <div className="py-10 text-xs" style={{ color: 'var(--gd-muted)' }}>
+                  Loading attachment...
+                </div>
+              ) : !lightboxUrl ? (
+                <div className="text-center space-y-2 py-10 text-xs">
+                  <FileText className="w-10 h-10 mx-auto" style={{ color: 'var(--gd-gold-strong)' }} />
+                  <div className="font-semibold">{lightboxAsset.filename}</div>
+                  <p style={{ color: 'var(--gd-muted)' }}>
+                    File not cached locally yet — try Sync / Refresh from GitHub.
+                  </p>
+                </div>
+              ) : lightboxAsset.kind === 'image' && !isSvgOrHtmlAsset(lightboxAsset) ? (
+                <img
+                  src={lightboxUrl}
+                  alt={lightboxAsset.title}
+                  className="max-h-[70vh] w-auto object-contain rounded-lg"
+                />
+              ) : lightboxAsset.mimeType === 'application/pdf' ? (
+                <div className="w-full space-y-3">
+                  <iframe
+                    src={lightboxUrl}
+                    title={lightboxAsset.title}
+                    className="w-full h-[65vh] rounded-lg"
+                  />
+                  <div className="flex justify-center">
+                    <a
+                      href={lightboxUrl}
+                      download={lightboxAsset.filename}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold"
+                      style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download {lightboxAsset.filename}</span>
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center space-y-3 py-10 text-xs">
+                  <FileText className="w-10 h-10 mx-auto" style={{ color: 'var(--gd-gold-strong)' }} />
+                  <div className="font-semibold">{lightboxAsset.filename}</div>
+                  <a
+                    href={lightboxUrl}
+                    download={lightboxAsset.filename}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-semibold"
+                    style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download File</span>
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Modal for Deleting Cards, Lines, or Pen Drawings */}
+      <ConfirmModal
+        open={Boolean(pendingDelete)}
+        title={
+          pendingDelete?.kind === 'clear_strokes'
+            ? 'Clear Pen Drawings?'
+            : pendingDelete?.kind === 'node'
+              ? 'Delete Canvas Card?'
+              : 'Delete Line?'
+        }
+        message={
+          pendingDelete?.kind === 'clear_strokes'
+            ? `Clear all ${pendingDelete.label} on this canvas?`
+            : `Delete "${pendingDelete?.label}" from the canvas?`
+        }
+        confirmLabel={pendingDelete?.kind === 'clear_strokes' ? 'Clear Drawings' : 'Delete'}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          if (pendingDelete.kind === 'node') {
+            deleteCanvasNode(pendingDelete.id);
+            if (selectedId === pendingDelete.id) setSelectedId(null);
+            if (editingId === pendingDelete.id) setEditingId(null);
+            if (connectFromId === pendingDelete.id) setConnectFromId(null);
+          } else if (pendingDelete.kind === 'edge') {
+            deleteCanvasEdge(pendingDelete.id);
+          } else if (pendingDelete.kind === 'arrow') {
+            deleteCanvasArrow(pendingDelete.id);
+          } else if (pendingDelete.kind === 'clear_strokes') {
+            clearCanvasStrokes(product.id, categoryId);
+            notify('Pen drawings cleared.', 'info');
+          }
+          setPendingDelete(null);
+        }}
+      />
     </div>
   );
 };

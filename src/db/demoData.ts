@@ -1,11 +1,15 @@
 import { WorkspaceData } from '../types/workspace';
 import { createId } from '../utils/id';
 
-export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings']): {
+export function buildDemoShowcaseData(
+  existingSettings: WorkspaceData['settings'],
+  options?: { bumpUpdatedAt?: string },
+): {
   data: WorkspaceData;
   sampleBlobs: Array<{ assetId: string; blob: Blob }>;
 } {
   const daysAgo = (d: number) => new Date(Date.now() - d * 86400000).toISOString();
+  const stamp = (d: number) => options?.bumpUpdatedAt || daysAgo(d);
   const prodCoco = 'prod_cocopeat_init';
   const prodCoir = 'demo_prod_coir';
 
@@ -65,7 +69,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
 
   const data: WorkspaceData = {
     schemaVersion: 1,
-    updatedAt: daysAgo(0),
+    updatedAt: stamp(0),
     deletedIds: {},
     products: [
       {
@@ -81,7 +85,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         pendingQuestions: 'Does Supplier #2 provide SGS batch EC certificate below 0.5 mS/cm before container stuffing?',
         nextPlannedAction: 'Request proforma quote for 1x40ft HC palletized shipment FOB Tuticorin.',
         createdAt: daysAgo(18),
-        updatedAt: daysAgo(0),
+        updatedAt: stamp(0),
       },
       {
         id: prodCoir,
@@ -95,14 +99,14 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         pendingQuestions: 'Compare baled brown fibre vs white fibre export demand.',
         nextPlannedAction: 'Save top 3 Coir Board buyer leads.',
         createdAt: daysAgo(6),
-        updatedAt: daysAgo(3),
+        updatedAt: stamp(3),
       },
     ],
     stages: [
-      { id: 'demo_stg_1', productId: prodCoco, title: 'Product Specs & Quality Grade', completed: true, order: 1, createdAt: daysAgo(16), updatedAt: daysAgo(10) },
-      { id: 'demo_stg_2', productId: prodCoco, title: 'Shortlist 2+ Verified Pollachi Mills', completed: true, order: 2, createdAt: daysAgo(14), updatedAt: daysAgo(2) },
-      { id: 'demo_stg_3', productId: prodCoco, title: 'Verify FOB + Freight Costing', completed: false, order: 3, createdAt: daysAgo(8), updatedAt: daysAgo(1) },
-      { id: 'demo_stg_4', productId: prodCoco, title: 'Identify First 10 Overseas Importers', completed: false, order: 4, createdAt: daysAgo(5), updatedAt: daysAgo(5) },
+      { id: 'demo_stg_1', productId: prodCoco, title: 'Product Specs & Quality Grade', completed: true, order: 1, createdAt: daysAgo(16), updatedAt: stamp(10) },
+      { id: 'demo_stg_2', productId: prodCoco, title: 'Shortlist 2+ Verified Pollachi Mills', completed: true, order: 2, createdAt: daysAgo(14), updatedAt: stamp(2) },
+      { id: 'demo_stg_3', productId: prodCoco, title: 'Verify FOB + Freight Costing', completed: false, order: 3, createdAt: daysAgo(8), updatedAt: stamp(1) },
+      { id: 'demo_stg_4', productId: prodCoco, title: 'Identify First 10 Overseas Importers', completed: false, order: 4, createdAt: daysAgo(5), updatedAt: stamp(5) },
     ],
     categories: [
       {
@@ -113,7 +117,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         completionState: 'completed',
         order: 1,
         createdAt: daysAgo(17),
-        updatedAt: daysAgo(2),
+        updatedAt: stamp(2),
       },
       {
         id: catMarket,
@@ -123,7 +127,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         completionState: 'in_progress',
         order: 2,
         createdAt: daysAgo(14),
-        updatedAt: daysAgo(1),
+        updatedAt: stamp(1),
       },
       {
         id: catSupplier,
@@ -133,7 +137,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         completionState: 'in_progress',
         order: 3,
         createdAt: daysAgo(11),
-        updatedAt: daysAgo(0),
+        updatedAt: stamp(0),
       },
     ],
     entries: [
@@ -187,7 +191,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
           },
         ],
         createdAt: daysAgo(14),
-        updatedAt: daysAgo(2),
+        updatedAt: stamp(2),
       },
       {
         id: entryMarket,
@@ -206,7 +210,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         linkedAssetIds: [assetSpecs],
         revisions: [],
         createdAt: daysAgo(9),
-        updatedAt: daysAgo(1),
+        updatedAt: stamp(1),
       },
       {
         id: entrySupplierDecision,
@@ -226,7 +230,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         linkedAssetIds: [],
         revisions: [],
         createdAt: daysAgo(5),
-        updatedAt: daysAgo(0),
+        updatedAt: stamp(0),
       },
       {
         id: entryLandedCost,
@@ -267,7 +271,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
           },
         ],
         createdAt: daysAgo(10),
-        updatedAt: daysAgo(1),
+        updatedAt: stamp(1),
       },
     ],
     canvasNodes: [
@@ -282,7 +286,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         y: 60,
         linkedEntryId: entrySpec,
         customFields: [{ id: 'dcf1', label: 'EC', value: '< 0.5', type: 'text' }],
-        updatedAt: daysAgo(2),
+        updatedAt: stamp(2),
       },
       {
         id: 'demo_cn_2',
@@ -295,7 +299,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         y: 60,
         linkedContactId: supPollachi,
         customFields: [],
-        updatedAt: daysAgo(1),
+        updatedAt: stamp(1),
       },
       {
         id: 'demo_cn_3',
@@ -308,7 +312,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         y: 260,
         linkedAssetId: assetBlock,
         customFields: [],
-        updatedAt: daysAgo(2),
+        updatedAt: stamp(2),
       },
       {
         id: 'demo_cn_4',
@@ -321,7 +325,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         y: 120,
         linkedEntryId: entrySupplierDecision,
         customFields: [],
-        updatedAt: daysAgo(0),
+        updatedAt: stamp(0),
       },
       {
         id: 'demo_cn_5',
@@ -333,14 +337,14 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         x: 360,
         y: 270,
         customFields: [],
-        updatedAt: daysAgo(0),
+        updatedAt: stamp(0),
       },
     ],
     canvasEdges: [
-      { id: 'demo_ce_1', productId: prodCoco, categoryId: catSpec, fromNodeId: 'demo_cn_1', toNodeId: 'demo_cn_2', label: 'must meet', style: 'solid', updatedAt: daysAgo(1) },
-      { id: 'demo_ce_2', productId: prodCoco, categoryId: catSpec, fromNodeId: 'demo_cn_2', toNodeId: 'demo_cn_4', label: 'supports', style: 'solid', updatedAt: daysAgo(0) },
-      { id: 'demo_ce_3', productId: prodCoco, categoryId: catSpec, fromNodeId: 'demo_cn_3', toNodeId: 'demo_cn_1', label: 'verifies', style: 'dashed', updatedAt: daysAgo(1) },
-      { id: 'demo_ce_4', productId: prodCoco, categoryId: catSpec, fromNodeId: 'demo_cn_5', toNodeId: 'demo_cn_4', label: 'check first', style: 'dashed', updatedAt: daysAgo(0) },
+      { id: 'demo_ce_1', productId: prodCoco, categoryId: catSpec, fromNodeId: 'demo_cn_1', toNodeId: 'demo_cn_2', label: 'must meet', style: 'solid', updatedAt: stamp(1) },
+      { id: 'demo_ce_2', productId: prodCoco, categoryId: catSpec, fromNodeId: 'demo_cn_2', toNodeId: 'demo_cn_4', label: 'supports', style: 'solid', updatedAt: stamp(0) },
+      { id: 'demo_ce_3', productId: prodCoco, categoryId: catSpec, fromNodeId: 'demo_cn_3', toNodeId: 'demo_cn_1', label: 'verifies', style: 'dashed', updatedAt: stamp(1) },
+      { id: 'demo_ce_4', productId: prodCoco, categoryId: catSpec, fromNodeId: 'demo_cn_5', toNodeId: 'demo_cn_4', label: 'check first', style: 'dashed', updatedAt: stamp(0) },
     ],
     canvasStrokes: [],
     canvasArrows: [],
@@ -357,7 +361,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         tags: ['RCMC', 'Registration', 'India'],
         reviewed: true,
         createdAt: daysAgo(15),
-        updatedAt: daysAgo(15),
+        updatedAt: stamp(15),
       },
       {
         id: resTrademap,
@@ -371,7 +375,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         tags: ['Trade Data', 'HS Code'],
         reviewed: true,
         createdAt: daysAgo(11),
-        updatedAt: daysAgo(8),
+        updatedAt: stamp(8),
       },
       {
         id: resEuImport,
@@ -385,7 +389,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         tags: ['Europe', 'Buyer Requirements'],
         reviewed: false,
         createdAt: daysAgo(6),
-        updatedAt: daysAgo(6),
+        updatedAt: stamp(6),
       },
     ],
     assets: [
@@ -401,7 +405,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         categoryId: catSpec,
         tags: ['Sample', 'Block'],
         createdAt: daysAgo(4),
-        updatedAt: daysAgo(4),
+        updatedAt: stamp(4),
       },
       {
         id: assetSpecs,
@@ -415,7 +419,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         categoryId: catMarket,
         tags: ['Container', 'Logistics'],
         createdAt: daysAgo(2),
-        updatedAt: daysAgo(2),
+        updatedAt: stamp(2),
       },
     ],
     contacts: [
@@ -439,7 +443,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         linkedAssetIds: [assetBlock],
         linkedResourceIds: [],
         createdAt: daysAgo(7),
-        updatedAt: daysAgo(1),
+        updatedAt: stamp(1),
       },
       {
         id: supKangayam,
@@ -457,7 +461,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         linkedAssetIds: [],
         linkedResourceIds: [],
         createdAt: daysAgo(9),
-        updatedAt: daysAgo(4),
+        updatedAt: stamp(4),
       },
       {
         id: buyNl,
@@ -473,7 +477,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         linkedAssetIds: [],
         linkedResourceIds: [resEuImport],
         createdAt: daysAgo(3),
-        updatedAt: daysAgo(3),
+        updatedAt: stamp(3),
       },
     ],
     exportKnowledge: [
@@ -490,7 +494,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         linkedResourceIds: [resCoirBoard],
         linkedAssetIds: [],
         createdAt: daysAgo(13),
-        updatedAt: daysAgo(13),
+        updatedAt: stamp(13),
       },
       {
         id: 'demo_ek_2',
@@ -505,7 +509,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         linkedResourceIds: [],
         linkedAssetIds: [assetSpecs],
         createdAt: daysAgo(6),
-        updatedAt: daysAgo(6),
+        updatedAt: stamp(6),
       },
     ],
     financialScenarios: [
@@ -528,7 +532,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         ],
         notes: 'Realistic benchmark for 22 MT net cargo in 1x40ft HC.',
         createdAt: daysAgo(2),
-        updatedAt: daysAgo(1),
+        updatedAt: stamp(1),
       },
     ],
     tasks: [
@@ -541,7 +545,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         productId: prodCoco,
         categoryId: catSupplier,
         createdAt: daysAgo(2),
-        updatedAt: daysAgo(2),
+        updatedAt: stamp(2),
       },
       {
         id: 'demo_task_2',
@@ -552,7 +556,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         productId: prodCoco,
         categoryId: catMarket,
         createdAt: daysAgo(4),
-        updatedAt: daysAgo(1),
+        updatedAt: stamp(1),
       },
       {
         id: 'demo_task_3',
@@ -563,7 +567,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
         productId: prodCoco,
         categoryId: catSpec,
         createdAt: daysAgo(10),
-        updatedAt: daysAgo(7),
+        updatedAt: stamp(7),
       },
     ],
     timeline: [
@@ -616,7 +620,7 @@ export function buildDemoShowcaseData(existingSettings: WorkspaceData['settings'
       lastTab: 'categories',
       lastCategoryId: catSupplier,
       lastEntryId: entrySupplierDecision,
-      lastVisitedAt: daysAgo(0),
+      lastVisitedAt: stamp(0),
     },
     settings: {
       ...existingSettings,

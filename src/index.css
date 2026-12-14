@@ -12,7 +12,7 @@
   --gd-navy: #0F1D36;
   --gd-navy-hover: #172B4D;
   --gd-gold: #C89B3C;
-  --gd-gold-strong: #A67C24;
+  --gd-gold-strong: #82590B;
   --gd-gold-soft: rgba(200, 155, 60, 0.14);
   --gd-brown: #7A5640;
   --gd-brown-soft: rgba(122, 86, 64, 0.12);
@@ -158,4 +158,29 @@ select optgroup {
 }
 .gd-dot-3 {
   animation: gd-dot-blink 1.4s infinite both 0.4s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gd-animate-spin-cw,
+  .gd-animate-spin-ccw,
+  .gd-animate-pulse-soft,
+  .gd-dot-1,
+  .gd-dot-2,
+  .gd-dot-3,
+  .animate-spin,
+  .animate-pulse,
+  .animate-bounce {
+    animation: none !important;
+  }
+  .gd-dot-1,
+  .gd-dot-2,
+  .gd-dot-3 {
+    opacity: 0.75;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }

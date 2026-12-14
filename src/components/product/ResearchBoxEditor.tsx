@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
+  Download,
   ExternalLink,
   FileText,
   Globe,
@@ -12,10 +13,68 @@ import {
   X,
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
-import { CustomField, CustomFieldType, EntryType, ResearchEntry } from '../../types/workspace';
+import {
+  CustomField,
+  CustomFieldType,
+  EntryType,
+  MediaAsset,
+  ResearchEntry,
+} from '../../types/workspace';
 import { formatBytes } from '../../utils/format';
 import { createId } from '../../utils/id';
 import { AssetPreview } from '../common/AssetPreview';
+
+interface PendingFileAttachment {
+  tempId: string;
+  file: File;
+  title: string;
+  isImage: boolean;
+  isSvgOrHtml: boolean;
+  previewUrl: string | null;
+}
+
+interface PendingLinkAttachment {
+  tempId: string;
+  title: string;
+  url: string;
+  domain: string;
+  takeaway: string;
+}
+
+type PreviewTarget =
+  | { kind: 'existing'; asset: MediaAsset }
+  | { kind: 'pending'; item: PendingFileAttachment };
+
+function isSafeHttpUrl(url?: string): url is string {
+  return Boolean(url && /^https?:\/\//i.test(url.trim()));
+}
+
+function normalizeDraftUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return trimmed; // preserve non-http scheme so isSafeHttpUrl blocks rendering it as href
+  return `https://${trimmed}`;
+}
+
+function safeDomainFromUrl(rawUrl: string): string {
+  if (!rawUrl.trim()) return '';
+  try {
+    const normalized = normalizeDraftUrl(rawUrl);
+    if (!isSafeHttpUrl(normalized)) return '';
+    return new URL(normalized).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+function isSvgOrHtmlFile(mimeType: string, filename: string): boolean {
+  return (
+    mimeType === 'image/svg+xml' ||
+    mimeType === 'text/html' ||
+    /\.(svg|html?)$/i.test(filename)
+  );
+}
 
 export const ResearchBoxEditor: React.FC<{
   open: boolean;
@@ -24,7 +83,11 @@ export const ResearchBoxEditor: React.FC<{
   editingEntry?: ResearchEntry | null;
   onClose: () => void;
 }> = ({ open, productId, categoryId, editingEntry, onClose }) => {
-  const { data, addEntry, updateEntry, addResource, uploadAsset, notify } = useWorkspace();
+  const { data, addEntry, updateEntry, addResource, uploadAsset, getAssetBlobUrl, notify } =
+    useWorkspace();
+
+  const effectiveProductId = productId ?? editingEntry?.productId;
+  const effectiveCategoryId = categoryId ?? editingEntry?.categoryId;
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -34,8 +97,11 @@ export const ResearchBoxEditor: React.FC<{
   const [customFields, setCustomFields] = useState<CustomField[]>([]);
   const [linkedResourceIds, setLinkedResourceIds] = useState<string[]>([]);
   const [linkedAssetIds, setLinkedAssetIds] = useState<string[]>([]);
+  const [pendingFiles, setPendingFiles] = useState<PendingFileAttachment[]>([]);
+  const [pendingLinks, setPendingLinks] = useState<PendingLinkAttachment[]>([]);
   const [saveSnapshot, setSaveSnapshot] = useState(false);
   const [changeSummary, setChangeSummary] = useState('');
+  const [saving, setSaving] = useState(false);
 
   // Inline Samsung-Notes style Web Link attachment controls
   const [showLinkInput, setShowLinkInput] = useState(false);
@@ -45,10 +111,33 @@ export const ResearchBoxEditor: React.FC<{
   const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [dragOver, setDragOver] = useState(false);
 
+  // Direct in-editor attachment preview / download modal
+  const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingFilesRef = useRef<PendingFileAttachment[]>(pendingFiles);
+  pendingFilesRef.current = pendingFiles;
+
+  const revokeAllPendingUrls = (items: PendingFileAttachment[]) => {
+    for (const item of items) {
+      if (item.previewUrl) {
+        URL.revokeObjectURL(item.previewUrl);
+      }
+    }
+  };
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      revokeAllPendingUrls(pendingFilesRef.current);
+      setPendingFiles([]);
+      setPendingLinks([]);
+      setPreviewTarget(null);
+      setSaving(false);
+      return;
+    }
+    revokeAllPendingUrls(pendingFilesRef.current);
     setTitle(editingEntry?.title || '');
     setContent(editingEntry?.content || '');
     setEntryType(editingEntry?.entryType || 'note');
@@ -57,12 +146,16 @@ export const ResearchBoxEditor: React.FC<{
     setCustomFields(editingEntry?.customFields || []);
     setLinkedResourceIds(editingEntry?.linkedResourceIds || []);
     setLinkedAssetIds(editingEntry?.linkedAssetIds || []);
-    setSaveSnapshot(Boolean(editingEntry));
+    setPendingFiles([]);
+    setPendingLinks([]);
+    setSaveSnapshot(false);
     setChangeSummary('');
+    setSaving(false);
     setShowLinkInput(false);
     setNewLinkName('');
     setNewLinkUrl('');
     setNewLinkContext('');
+    setPreviewTarget(null);
     // Only auto-expand extra fields if this entry already uses them
     setShowMoreOptions(
       Boolean(
@@ -74,23 +167,112 @@ export const ResearchBoxEditor: React.FC<{
     );
   }, [open, editingEntry]);
 
-  // Support Ctrl+V image paste straight inside the note editor!
+  // Cleanup any staged object URLs on unmount
+  useEffect(() => {
+    return () => {
+      revokeAllPendingUrls(pendingFilesRef.current);
+    };
+  }, []);
+
+  // Escape handler: closes attachment preview first, then closes editor
   useEffect(() => {
     if (!open) return;
-    const onPaste = async (e: ClipboardEvent) => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        if (previewTarget) {
+          setPreviewTarget(null);
+        } else if (!saving) {
+          onClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, open, previewTarget, saving]);
+
+  // Load preview URL for existing or pending attachments
+  useEffect(() => {
+    if (!previewTarget) {
+      setPreviewUrl(null);
+      setPreviewLoading(false);
+      return;
+    }
+    if (previewTarget.kind === 'pending') {
+      const f = previewTarget.item;
+      if (f.previewUrl) {
+        setPreviewUrl(f.previewUrl);
+        setPreviewLoading(false);
+        return;
+      }
+      const url = URL.createObjectURL(f.file);
+      setPreviewUrl(url);
+      setPreviewLoading(false);
+      return () => {
+        URL.revokeObjectURL(url);
+      };
+    }
+
+    let active = true;
+    setPreviewLoading(true);
+    setPreviewUrl(null);
+    getAssetBlobUrl(previewTarget.asset.id)
+      .then((resolved) => {
+        if (!active) return;
+        setPreviewUrl(resolved);
+        setPreviewLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setPreviewUrl(null);
+        setPreviewLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [getAssetBlobUrl, previewTarget]);
+
+  const stageFiles = (files: FileList | File[] | null, customTitle?: string) => {
+    if (!files) return;
+    const arr = Array.from(files);
+    if (arr.length === 0) return;
+
+    const staged: PendingFileAttachment[] = arr.map((file) => {
+      const mime = file.type || '';
+      const isSvgOrHtml = isSvgOrHtmlFile(mime, file.name);
+      const isImage = mime.startsWith('image/');
+      const previewUrl = isImage && !isSvgOrHtml ? URL.createObjectURL(file) : null;
+      return {
+        tempId: createId('pfile'),
+        file,
+        title: customTitle || file.name.replace(/\.[^.]+$/, '') || 'Untitled file',
+        isImage,
+        isSvgOrHtml,
+        previewUrl,
+      };
+    });
+
+    setPendingFiles((prev) => [...prev, ...staged]);
+    notify(
+      `Staged ${staged.length} file${staged.length > 1 ? 's' : ''} (click Save Note to keep).`,
+      'info',
+    );
+  };
+
+  // Support Ctrl+V image paste straight inside the note editor (staged until Save Note)
+  useEffect(() => {
+    if (!open) return;
+    const onPaste = (e: ClipboardEvent) => {
+      if (previewTarget || e.defaultPrevented) return;
       const items = e.clipboardData?.items;
       if (!items) return;
       for (const item of items) {
         if (item.type.startsWith('image/')) {
           const f = item.getAsFile();
           if (f) {
-            const uploaded = await uploadAsset(f, {
-              title: `Note image ${new Date().toLocaleTimeString()}`,
-              productId,
-              categoryId,
-            });
-            setLinkedAssetIds((prev) => [...prev, uploaded.id]);
-            notify('Pasted image attached to note.', 'success');
+            e.preventDefault();
+            e.stopPropagation();
+            stageFiles([f], `Note image ${new Date().toLocaleTimeString()}`);
             break;
           }
         }
@@ -98,7 +280,7 @@ export const ResearchBoxEditor: React.FC<{
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [categoryId, notify, open, productId, uploadAsset]);
+  }, [open, previewTarget]);
 
   if (!open) return null;
 
@@ -107,80 +289,129 @@ export const ResearchBoxEditor: React.FC<{
 
   const availableExistingResources = data.resources.filter(
     (r) =>
-      (!productId || !r.productId || r.productId === productId) &&
+      (!effectiveProductId || !r.productId || r.productId === effectiveProductId) &&
       !linkedResourceIds.includes(r.id),
   );
   const availableExistingAssets = data.assets.filter(
     (a) =>
-      (!productId || !a.productId || a.productId === productId) &&
+      (!effectiveProductId || !a.productId || a.productId === effectiveProductId) &&
       !linkedAssetIds.includes(a.id),
   );
 
-  const handleUploadFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const newIds: string[] = [];
-    for (const file of Array.from(files)) {
-      const uploaded = await uploadAsset(file, {
-        title: file.name.replace(/\.[^.]+$/, ''),
-        productId,
-        categoryId,
-      });
-      newIds.push(uploaded.id);
-    }
-    setLinkedAssetIds((prev) => [...prev, ...newIds]);
-    notify(`Attached ${newIds.length} file${newIds.length > 1 ? 's' : ''} to note.`, 'success');
+  const cancelLinkDraft = () => {
+    setShowLinkInput(false);
+    setNewLinkName('');
+    setNewLinkUrl('');
+    setNewLinkContext('');
   };
 
   const handleAttachInlineLink = () => {
     if (!newLinkName.trim() && !newLinkUrl.trim()) return;
-    const res = addResource({
-      url: newLinkUrl,
-      title: newLinkName,
-      takeaway: newLinkContext,
-      productId,
-      categoryId,
-    });
-    setLinkedResourceIds((prev) => [...prev, res.id]);
+    const normalized = normalizeDraftUrl(newLinkUrl);
+    const domain = safeDomainFromUrl(newLinkUrl);
+    const stagedLink: PendingLinkAttachment = {
+      tempId: createId('plink'),
+      title: newLinkName.trim() || domain || normalized || 'Web Link',
+      url: normalized,
+      domain,
+      takeaway: newLinkContext.trim(),
+    };
+    setPendingLinks((prev) => [...prev, stagedLink]);
     setNewLinkName('');
     setNewLinkUrl('');
     setNewLinkContext('');
     setShowLinkInput(false);
-    notify('Web link attached to note.', 'success');
+    notify('Web link staged (click Save Note to keep).', 'info');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const removePendingFile = (tempId: string) => {
+    setPendingFiles((prev) => {
+      const target = prev.find((f) => f.tempId === tempId);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((f) => f.tempId !== tempId);
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const hasPendingLink = Boolean(newLinkName.trim() || newLinkUrl.trim());
+    if (saving) return;
+
+    const hasInlineDraft = showLinkInput && Boolean(newLinkName.trim() || newLinkUrl.trim());
     if (
       !title.trim() &&
       !content.trim() &&
       linkedAssetIds.length === 0 &&
+      pendingFiles.length === 0 &&
       linkedResourceIds.length === 0 &&
-      !hasPendingLink
+      pendingLinks.length === 0 &&
+      !hasInlineDraft
     ) {
       return;
     }
 
-    let finalResourceIds = linkedResourceIds;
-    let firstPendingTitle = '';
-    if (hasPendingLink) {
+    setSaving(true);
+
+    let currentAssetIds = [...linkedAssetIds];
+    const uploadedTempIds = new Set<string>();
+    let firstUploadedTitle = '';
+
+    try {
+      for (const pf of pendingFiles) {
+        const uploaded = await uploadAsset(pf.file, {
+          title: pf.title,
+          productId: effectiveProductId,
+          categoryId: effectiveCategoryId,
+        });
+        currentAssetIds = [...currentAssetIds, uploaded.id];
+        uploadedTempIds.add(pf.tempId);
+        if (!firstUploadedTitle) firstUploadedTitle = uploaded.title;
+        if (pf.previewUrl) URL.revokeObjectURL(pf.previewUrl);
+      }
+    } catch (err) {
+      // Preserve any already uploaded assets so a retry doesn't duplicate them
+      if (uploadedTempIds.size > 0) {
+        setLinkedAssetIds(currentAssetIds);
+        setPendingFiles((prev) => prev.filter((pf) => !uploadedTempIds.has(pf.tempId)));
+      }
+      setSaving(false);
+      notify(err instanceof Error ? err.message : 'Failed to upload attached file.', 'error');
+      return;
+    }
+
+    let finalResourceIds = [...linkedResourceIds];
+    let firstCreatedLinkTitle = '';
+
+    for (const pl of pendingLinks) {
+      const res = addResource({
+        url: pl.url,
+        title: pl.title,
+        takeaway: pl.takeaway,
+        productId: effectiveProductId,
+        categoryId: effectiveCategoryId,
+      });
+      finalResourceIds = [...finalResourceIds, res.id];
+      if (!firstCreatedLinkTitle) firstCreatedLinkTitle = res.title;
+    }
+
+    if (hasInlineDraft) {
       const pendingRes = addResource({
         url: newLinkUrl,
         title: newLinkName,
         takeaway: newLinkContext,
-        productId,
-        categoryId,
+        productId: effectiveProductId,
+        categoryId: effectiveCategoryId,
       });
-      finalResourceIds = [...linkedResourceIds, pendingRes.id];
-      firstPendingTitle = pendingRes.title;
+      finalResourceIds = [...finalResourceIds, pendingRes.id];
+      if (!firstCreatedLinkTitle) firstCreatedLinkTitle = pendingRes.title;
     }
 
     const derivedTitle =
       title.trim() ||
       content.trim().split(/\r?\n/)[0]?.slice(0, 60) ||
       attachedResources[0]?.title ||
-      firstPendingTitle ||
+      firstCreatedLinkTitle ||
       attachedAssets[0]?.title ||
+      firstUploadedTitle ||
       'Untitled Note';
 
     const cleanFields = customFields.filter((f) => f.label.trim() || f.value.trim());
@@ -200,7 +431,7 @@ export const ResearchBoxEditor: React.FC<{
           customFields: cleanFields,
           tags: cleanTags,
           linkedResourceIds: finalResourceIds,
-          linkedAssetIds,
+          linkedAssetIds: currentAssetIds,
         },
         {
           saveRevision: saveSnapshot,
@@ -210,8 +441,8 @@ export const ResearchBoxEditor: React.FC<{
       notify('Note saved.', 'success');
     } else {
       addEntry({
-        productId: productId || undefined,
-        categoryId: categoryId || undefined,
+        productId: effectiveProductId || undefined,
+        categoryId: effectiveCategoryId || undefined,
         title: derivedTitle,
         entryType,
         content: content.trim(),
@@ -219,17 +450,54 @@ export const ResearchBoxEditor: React.FC<{
         customFields: cleanFields,
         tags: cleanTags,
         linkedResourceIds: finalResourceIds,
-        linkedAssetIds,
+        linkedAssetIds: currentAssetIds,
       });
       notify('Note saved.', 'success');
     }
+
+    setPendingFiles([]);
+    setPendingLinks([]);
+    setSaving(false);
     onClose();
   };
+
+  const previewFilename =
+    previewTarget?.kind === 'existing'
+      ? previewTarget.asset.filename
+      : previewTarget?.item.file.name || 'file';
+  const previewTitle =
+    previewTarget?.kind === 'existing'
+      ? previewTarget.asset.title
+      : previewTarget?.item.title || 'Preview';
+  const previewMime =
+    previewTarget?.kind === 'existing'
+      ? previewTarget.asset.mimeType
+      : previewTarget?.item.file.type || '';
+  const previewIsSvgOrHtml =
+    previewTarget?.kind === 'existing'
+      ? isSvgOrHtmlFile(previewTarget.asset.mimeType, previewTarget.asset.filename)
+      : Boolean(previewTarget?.item.isSvgOrHtml);
+  const previewIsImage =
+    previewTarget?.kind === 'existing'
+      ? previewTarget.asset.kind === 'image' && !previewIsSvgOrHtml
+      : Boolean(previewTarget?.item.isImage && !previewIsSvgOrHtml);
+  const previewIsPdf = previewMime === 'application/pdf' || /\.pdf$/i.test(previewFilename);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/55 backdrop-blur-[1px]">
       <form
+        role="dialog"
+        aria-modal="true"
+        aria-label={editingEntry ? 'Edit Research Note' : 'New Research Note'}
         onSubmit={handleSubmit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
+            const inputType = ((e.target as HTMLInputElement).type || 'text').toLowerCase();
+            if (inputType !== 'submit' && inputType !== 'button') {
+              e.preventDefault();
+            }
+          }
+        }}
         onDragOver={(e) => {
           e.preventDefault();
           setDragOver(true);
@@ -238,9 +506,9 @@ export const ResearchBoxEditor: React.FC<{
         onDrop={(e) => {
           e.preventDefault();
           setDragOver(false);
-          handleUploadFiles(e.dataTransfer.files);
+          stageFiles(e.dataTransfer.files);
         }}
-        className="w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        className="w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh]"
         style={{
           backgroundColor: 'var(--gd-card)',
           borderColor: dragOver ? '#C89B3C' : 'var(--gd-border)',
@@ -248,13 +516,16 @@ export const ResearchBoxEditor: React.FC<{
       >
         {/* Minimal Samsung-Notes Style Top Bar */}
         <div
-          className="px-4 sm:px-5 py-3 border-b flex items-center justify-between gap-2"
+          className="px-4 sm:px-5 py-3 border-b flex flex-wrap items-center justify-between gap-2"
           style={{ borderColor: 'var(--gd-border)' }}
         >
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-xs min-w-0">
             <button
               type="button"
-              onClick={() => setShowLinkInput((v) => !v)}
+              onClick={() => {
+                if (showLinkInput) cancelLinkDraft();
+                else setShowLinkInput(true);
+              }}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border cursor-pointer hover:opacity-85 whitespace-nowrap"
               style={{
                 borderColor: showLinkInput ? '#C89B3C' : 'var(--gd-border)',
@@ -280,15 +551,20 @@ export const ResearchBoxEditor: React.FC<{
               multiple
               accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md,*/*"
               className="hidden"
-              onChange={(e) => handleUploadFiles(e.target.files)}
+              onChange={(e) => {
+                stageFiles(e.target.files);
+                e.target.value = '';
+              }}
             />
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg cursor-pointer"
+            disabled={saving}
+            className="p-1.5 rounded-lg cursor-pointer shrink-0"
             style={{ color: 'var(--gd-muted)' }}
+            aria-label="Close note editor"
           >
             <X className="w-4 h-4" />
           </button>
@@ -310,10 +586,11 @@ export const ResearchBoxEditor: React.FC<{
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
+                    e.stopPropagation();
                     handleAttachInlineLink();
                   }
                 }}
-                className="px-3 py-1.5 rounded-xl border bg-transparent"
+                className="px-3 py-1.5 rounded-xl border bg-transparent min-w-0"
                 style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
               />
               <input
@@ -324,10 +601,11 @@ export const ResearchBoxEditor: React.FC<{
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
+                    e.stopPropagation();
                     handleAttachInlineLink();
                   }
                 }}
-                className="px-3 py-1.5 rounded-xl border bg-transparent"
+                className="px-3 py-1.5 rounded-xl border bg-transparent min-w-0"
                 style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
               />
             </div>
@@ -337,13 +615,13 @@ export const ResearchBoxEditor: React.FC<{
                 placeholder="Context — what did you see or find on this website?"
                 value={newLinkContext}
                 onChange={(e) => setNewLinkContext(e.target.value)}
-                className="flex-1 px-3 py-1.5 rounded-xl border bg-transparent resize-none"
+                className="flex-1 px-3 py-1.5 rounded-xl border bg-transparent resize-none min-w-0"
                 style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
               />
               <div className="flex sm:flex-col justify-end gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setShowLinkInput(false)}
+                  onClick={cancelLinkDraft}
                   className="px-3 py-1.5 rounded-xl border cursor-pointer"
                   style={{ borderColor: 'var(--gd-border)' }}
                 >
@@ -383,8 +661,8 @@ export const ResearchBoxEditor: React.FC<{
             className="w-full text-sm bg-transparent outline-none resize-y leading-relaxed min-h-[180px]"
           />
 
-          {/* Directly Attached Web Links (Website Name + Context) */}
-          {attachedResources.length > 0 && (
+          {/* Directly Attached & Staged Web Links */}
+          {(attachedResources.length > 0 || pendingLinks.length > 0) && (
             <div className="space-y-1.5 text-xs">
               <div className="font-medium" style={{ color: 'var(--gd-muted)' }}>
                 Web Links (Where You Researched This)
@@ -393,30 +671,30 @@ export const ResearchBoxEditor: React.FC<{
                 {attachedResources.map((res) => (
                   <div
                     key={res.id}
-                    className="flex items-start justify-between gap-2 px-3 py-2 rounded-xl border"
+                    className="flex items-start justify-between gap-2 px-3 py-2 rounded-xl border min-w-0"
                     style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
                   >
                     <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {res.url ? (
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        {isSafeHttpUrl(res.url) ? (
                           <a
-                            href={res.url}
+                            href={res.url.trim()}
                             target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 font-semibold hover:underline"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 font-semibold hover:underline min-w-0"
                             style={{ color: 'var(--gd-gold-strong)' }}
                           >
                             <Globe className="w-3.5 h-3.5 shrink-0" />
-                            <span>{res.title}</span>
+                            <span className="truncate">{res.title}</span>
                             <ExternalLink className="w-3 h-3 shrink-0" />
                           </a>
                         ) : (
                           <span
-                            className="inline-flex items-center gap-1.5 font-semibold"
+                            className="inline-flex items-center gap-1.5 font-semibold min-w-0"
                             style={{ color: 'var(--gd-gold-strong)' }}
                           >
                             <Globe className="w-3.5 h-3.5 shrink-0" />
-                            <span>{res.title}</span>
+                            <span className="truncate">{res.title}</span>
                           </span>
                         )}
                         {res.domain && (
@@ -426,7 +704,7 @@ export const ResearchBoxEditor: React.FC<{
                         )}
                       </div>
                       {res.takeaway && (
-                        <p className="text-xs leading-snug" style={{ color: 'var(--gd-muted)' }}>
+                        <p className="text-xs leading-snug break-words" style={{ color: 'var(--gd-muted)' }}>
                           {res.takeaway}
                         </p>
                       )}
@@ -438,6 +716,71 @@ export const ResearchBoxEditor: React.FC<{
                       }
                       className="p-0.5 opacity-60 hover:opacity-100 cursor-pointer shrink-0"
                       title="Remove web link from note"
+                      aria-label={`Remove web link ${res.title}`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+
+                {pendingLinks.map((pl) => (
+                  <div
+                    key={pl.tempId}
+                    className="flex items-start justify-between gap-2 px-3 py-2 rounded-xl border min-w-0"
+                    style={{
+                      backgroundColor: 'var(--gd-subtle)',
+                      borderColor: 'var(--gd-gold)',
+                    }}
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        {isSafeHttpUrl(pl.url) ? (
+                          <a
+                            href={pl.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 font-semibold hover:underline min-w-0"
+                            style={{ color: 'var(--gd-gold-strong)' }}
+                          >
+                            <Globe className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{pl.title}</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                          </a>
+                        ) : (
+                          <span
+                            className="inline-flex items-center gap-1.5 font-semibold min-w-0"
+                            style={{ color: 'var(--gd-gold-strong)' }}
+                          >
+                            <Globe className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{pl.title}</span>
+                          </span>
+                        )}
+                        {pl.domain && (
+                          <span className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
+                            ({pl.domain})
+                          </span>
+                        )}
+                        <span
+                          className="text-[10px] px-1.5 py-0.5 rounded font-medium"
+                          style={{ backgroundColor: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' }}
+                        >
+                          Pending save
+                        </span>
+                      </div>
+                      {pl.takeaway && (
+                        <p className="text-xs leading-snug break-words" style={{ color: 'var(--gd-muted)' }}>
+                          {pl.takeaway}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPendingLinks((prev) => prev.filter((item) => item.tempId !== pl.tempId))
+                      }
+                      className="p-0.5 opacity-60 hover:opacity-100 cursor-pointer shrink-0"
+                      title="Discard staged web link"
+                      aria-label={`Remove staged web link ${pl.title}`}
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -447,22 +790,35 @@ export const ResearchBoxEditor: React.FC<{
             </div>
           )}
 
-          {/* Directly Attached Images, PDFs & Files Inside the Note */}
-          {attachedAssets.length > 0 && (
+          {/* Directly Attached & Staged Images, PDFs & Files Inside the Note */}
+          {(attachedAssets.length > 0 || pendingFiles.length > 0) && (
             <div className="space-y-2 text-xs">
               <div className="font-medium" style={{ color: 'var(--gd-muted)' }}>
-                Attached Images &amp; Files
+                Attached Images &amp; Files (click to preview or download)
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {attachedAssets.map((ast) => (
                   <div
                     key={ast.id}
-                    className="rounded-xl border overflow-hidden flex items-center justify-between gap-2 p-2"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setPreviewTarget({ kind: 'existing', asset: ast })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setPreviewTarget({ kind: 'existing', asset: ast });
+                      }
+                    }}
+                    className="rounded-xl border overflow-hidden flex items-center justify-between gap-2 p-2 cursor-pointer hover:opacity-90"
                     style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
+                    title={`Preview or download ${ast.filename}`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       {ast.kind === 'image' ? (
-                        <div className="w-14 h-12 rounded-lg overflow-hidden shrink-0 border" style={{ borderColor: 'var(--gd-border)' }}>
+                        <div
+                          className="w-14 h-12 rounded-lg overflow-hidden shrink-0 border"
+                          style={{ borderColor: 'var(--gd-border)' }}
+                        >
                           <AssetPreview asset={ast} className="w-full h-full object-cover" />
                         </div>
                       ) : (
@@ -482,11 +838,67 @@ export const ResearchBoxEditor: React.FC<{
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
-                        setLinkedAssetIds((prev) => prev.filter((id) => id !== ast.id))
-                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setLinkedAssetIds((prev) => prev.filter((id) => id !== ast.id));
+                      }}
                       className="p-1 opacity-60 hover:text-red-500 cursor-pointer shrink-0"
                       title="Detach file"
+                      aria-label={`Detach ${ast.filename}`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+
+                {pendingFiles.map((pf) => (
+                  <div
+                    key={pf.tempId}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setPreviewTarget({ kind: 'pending', item: pf })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setPreviewTarget({ kind: 'pending', item: pf });
+                      }
+                    }}
+                    className="rounded-xl border overflow-hidden flex items-center justify-between gap-2 p-2 cursor-pointer hover:opacity-90"
+                    style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-gold)' }}
+                    title={`Preview or download ${pf.file.name}`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {pf.previewUrl ? (
+                        <div
+                          className="w-14 h-12 rounded-lg overflow-hidden shrink-0 border"
+                          style={{ borderColor: 'var(--gd-border)' }}
+                        >
+                          <img src={pf.previewUrl} alt={pf.title} className="w-full h-full object-cover" />
+                        </div>
+                      ) : (
+                        <div
+                          className="w-12 h-12 rounded-lg flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: 'var(--gd-card)', color: 'var(--gd-gold-strong)' }}
+                        >
+                          <FileText className="w-5 h-5" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-medium truncate">{pf.title}</div>
+                        <div className="text-[11px] truncate" style={{ color: 'var(--gd-muted)' }}>
+                          {pf.file.name} · {formatBytes(pf.file.size)} · Pending save
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removePendingFile(pf.tempId);
+                      }}
+                      className="p-1 opacity-60 hover:text-red-500 cursor-pointer shrink-0"
+                      title="Remove staged file"
+                      aria-label={`Remove staged ${pf.file.name}`}
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -515,7 +927,7 @@ export const ResearchBoxEditor: React.FC<{
             {showMoreOptions && (
               <div className="mt-3 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <label className="space-y-1 block">
+                  <label className="space-y-1 block min-w-0">
                     <span style={{ color: 'var(--gd-muted)' }}>Type</span>
                     <select
                       value={entryType}
@@ -530,7 +942,7 @@ export const ResearchBoxEditor: React.FC<{
                       <option value="question">Question</option>
                     </select>
                   </label>
-                  <label className="space-y-1 block">
+                  <label className="space-y-1 block min-w-0">
                     <span style={{ color: 'var(--gd-muted)' }}>Tags</span>
                     <input
                       type="text"
@@ -588,7 +1000,7 @@ export const ResearchBoxEditor: React.FC<{
                             prev.map((f) => (f.id === field.id ? { ...f, label: e.target.value } : f)),
                           )
                         }
-                        className="sm:col-span-4 px-2.5 py-1.5 rounded-lg border bg-transparent"
+                        className="sm:col-span-4 px-2.5 py-1.5 rounded-lg border bg-transparent min-w-0"
                         style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
                       />
                       <input
@@ -600,7 +1012,7 @@ export const ResearchBoxEditor: React.FC<{
                             prev.map((f) => (f.id === field.id ? { ...f, value: e.target.value } : f)),
                           )
                         }
-                        className="sm:col-span-5 px-2.5 py-1.5 rounded-lg border bg-transparent"
+                        className="sm:col-span-5 px-2.5 py-1.5 rounded-lg border bg-transparent min-w-0"
                         style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
                       />
                       <select
@@ -612,7 +1024,7 @@ export const ResearchBoxEditor: React.FC<{
                             ),
                           )
                         }
-                        className="sm:col-span-2 px-2 py-1.5 rounded-lg border"
+                        className="sm:col-span-2 px-2 py-1.5 rounded-lg border min-w-0"
                         style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
                       >
                         <option value="text">Text</option>
@@ -624,6 +1036,7 @@ export const ResearchBoxEditor: React.FC<{
                         type="button"
                         onClick={() => setCustomFields((prev) => prev.filter((f) => f.id !== field.id))}
                         className="sm:col-span-1 p-1 hover:text-red-500 cursor-pointer justify-self-end"
+                        aria-label="Remove custom field"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -634,7 +1047,7 @@ export const ResearchBoxEditor: React.FC<{
                 {(availableExistingResources.length > 0 || availableExistingAssets.length > 0) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {availableExistingResources.length > 0 && (
-                      <div className="rounded-xl p-2.5 border space-y-1" style={{ borderColor: 'var(--gd-border)' }}>
+                      <div className="rounded-xl p-2.5 border space-y-1 min-w-0" style={{ borderColor: 'var(--gd-border)' }}>
                         <div className="font-semibold">Link Existing Saved Links</div>
                         <div className="max-h-24 overflow-y-auto space-y-1">
                           {availableExistingResources.map((r) => (
@@ -651,7 +1064,7 @@ export const ResearchBoxEditor: React.FC<{
                       </div>
                     )}
                     {availableExistingAssets.length > 0 && (
-                      <div className="rounded-xl p-2.5 border space-y-1" style={{ borderColor: 'var(--gd-border)' }}>
+                      <div className="rounded-xl p-2.5 border space-y-1 min-w-0" style={{ borderColor: 'var(--gd-border)' }}>
                         <div className="font-semibold">Link Existing Files</div>
                         <div className="max-h-24 overflow-y-auto space-y-1">
                           {availableExistingAssets.map((a) => (
@@ -669,59 +1082,161 @@ export const ResearchBoxEditor: React.FC<{
                     )}
                   </div>
                 )}
-
-                {editingEntry && (
-                  <div
-                    className="rounded-xl p-2.5 border space-y-1.5"
-                    style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
-                  >
-                    <label className="flex items-center gap-2 font-medium cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={saveSnapshot}
-                        onChange={(e) => setSaveSnapshot(e.target.checked)}
-                      />
-                      <span>Save revision snapshot (for Old vs New compare)</span>
-                    </label>
-                    {saveSnapshot && (
-                      <input
-                        type="text"
-                        placeholder="What changed?"
-                        value={changeSummary}
-                        onChange={(e) => setChangeSummary(e.target.value)}
-                        className="w-full px-2.5 py-1 rounded-lg border bg-transparent"
-                        style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
-                      />
-                    )}
-                  </div>
-                )}
               </div>
             )}
           </div>
         </div>
 
-        {/* Footer */}
+        {/* Visible Snapshot Option + Footer */}
         <div
-          className="px-4 sm:px-5 py-3 border-t flex items-center justify-end gap-2 text-xs"
+          className="px-4 sm:px-5 py-3 border-t space-y-2.5 text-xs"
           style={{ borderColor: 'var(--gd-border)' }}
         >
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border cursor-pointer"
-            style={{ borderColor: 'var(--gd-border)' }}
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="px-5 py-2 rounded-xl font-semibold cursor-pointer"
-            style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
-          >
-            Save Note
-          </button>
+          {editingEntry && (
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <label className="flex items-center gap-2 font-medium cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={saveSnapshot}
+                  onChange={(e) => setSaveSnapshot(e.target.checked)}
+                />
+                <span>Save revision snapshot (for Old vs New compare)</span>
+              </label>
+              {saveSnapshot && (
+                <input
+                  type="text"
+                  placeholder="What changed? (optional)"
+                  value={changeSummary}
+                  onChange={(e) => setChangeSummary(e.target.value)}
+                  className="flex-1 min-w-0 px-2.5 py-1 rounded-lg border bg-transparent"
+                  style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
+                />
+              )}
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="px-4 py-2 rounded-xl border cursor-pointer"
+              style={{ borderColor: 'var(--gd-border)' }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-5 py-2 rounded-xl font-semibold cursor-pointer disabled:opacity-50"
+              style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+            >
+              {saving ? 'Saving...' : 'Save Note'}
+            </button>
+          </div>
         </div>
       </form>
+
+      {/* In-Editor Safe Attachment Preview & Download Modal */}
+      {previewTarget && (
+        <div
+          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/75"
+          onClick={() => setPreviewTarget(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="editor-preview-title"
+            className="w-full max-w-3xl rounded-2xl border overflow-hidden max-h-[90vh] flex flex-col"
+            style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className="px-4 py-3 border-b flex items-center justify-between gap-2"
+              style={{ borderColor: 'var(--gd-border)' }}
+            >
+              <span id="editor-preview-title" className="text-sm font-semibold truncate">
+                {previewTitle}
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                {previewUrl && (
+                  <a
+                    href={previewUrl}
+                    download={previewFilename}
+                    className="px-3 py-1 rounded-lg border text-xs cursor-pointer inline-flex items-center gap-1"
+                    style={{ borderColor: 'var(--gd-border)' }}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewTarget(null)}
+                  className="p-1 cursor-pointer"
+                  aria-label="Close attachment preview"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="p-4 overflow-auto flex-1 flex items-center justify-center">
+              {previewLoading ? (
+                <div className="py-10 text-xs" style={{ color: 'var(--gd-muted)' }}>
+                  Loading attachment...
+                </div>
+              ) : !previewUrl ? (
+                <div className="text-center space-y-2 py-10 text-xs">
+                  <FileText className="w-10 h-10 mx-auto" style={{ color: 'var(--gd-gold-strong)' }} />
+                  <div className="font-semibold">{previewFilename}</div>
+                  <p style={{ color: 'var(--gd-muted)' }}>
+                    File not cached locally yet — try Sync / Refresh from GitHub.
+                  </p>
+                </div>
+              ) : previewIsImage ? (
+                <img
+                  src={previewUrl}
+                  alt={previewTitle}
+                  className="max-h-[70vh] w-auto object-contain rounded-lg"
+                />
+              ) : previewIsPdf ? (
+                <div className="w-full space-y-3">
+                  <iframe
+                    src={previewUrl}
+                    title={previewTitle}
+                    className="w-full h-[65vh] rounded-lg"
+                  />
+                  <div className="flex justify-center">
+                    <a
+                      href={previewUrl}
+                      download={previewFilename}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold"
+                      style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download {previewFilename}</span>
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center space-y-3 py-10 text-xs">
+                  <FileText className="w-10 h-10 mx-auto" style={{ color: 'var(--gd-gold-strong)' }} />
+                  <div className="font-semibold">{previewFilename}</div>
+                  <a
+                    href={previewUrl}
+                    download={previewFilename}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-semibold"
+                    style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download File</span>
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

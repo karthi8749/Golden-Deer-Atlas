@@ -20,7 +20,7 @@ export const TimelineView: React.FC<{
     const q = search.trim().toLowerCase();
     return data.timeline.filter((ev) => {
       if (activeProd !== 'all' && ev.productId !== activeProd) return false;
-      if (scopedCategoryId && ev.categoryId && ev.categoryId !== scopedCategoryId) return false;
+      if (scopedCategoryId && ev.categoryId !== scopedCategoryId) return false;
       if (!q) return true;
       return (
         ev.title.toLowerCase().includes(q) ||
@@ -42,6 +42,7 @@ export const TimelineView: React.FC<{
           <Search className="w-3.5 h-3.5" style={{ color: 'var(--gd-muted)' }} />
           <input
             type="text"
+            aria-label="Filter timeline events"
             placeholder="Filter timeline events..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -51,6 +52,7 @@ export const TimelineView: React.FC<{
 
         {!scopedProductId && (
           <select
+            aria-label="Filter timeline by product"
             value={productFilter}
             onChange={(e) => setProductFilter(e.target.value)}
             className="px-3 py-2 rounded-xl border"
@@ -81,9 +83,24 @@ export const TimelineView: React.FC<{
         <div className="space-y-3">
           {events.map((ev) => {
             const prod = data.products.find((p) => p.id === ev.productId);
+            const validEventCatId =
+              prod &&
+              ev.categoryId &&
+              data.categories.some((c) => c.id === ev.categoryId && c.productId === prod.id)
+                ? ev.categoryId
+                : undefined;
+
             const relatedEntry =
               ev.entityType === 'entry' || ev.entityType === 'revision'
                 ? data.entries.find((e) => e.id === ev.entityId)
+                : undefined;
+            const relatedEntryCatId =
+              relatedEntry?.productId &&
+              relatedEntry.categoryId &&
+              data.categories.some(
+                (c) => c.id === relatedEntry.categoryId && c.productId === relatedEntry.productId,
+              )
+                ? relatedEntry.categoryId
                 : undefined;
 
             return (
@@ -103,7 +120,7 @@ export const TimelineView: React.FC<{
                     {prod && (
                       <button
                         type="button"
-                        onClick={() => openProduct(prod.id, 'categories', ev.categoryId)}
+                        onClick={() => openProduct(prod.id, 'categories', validEventCatId)}
                         className="font-medium hover:underline cursor-pointer"
                         style={{ color: 'var(--gd-muted)' }}
                       >
@@ -123,25 +140,31 @@ export const TimelineView: React.FC<{
                         type="button"
                         data-tour="tl-compare"
                         onClick={() => setDiffEntry(relatedEntry)}
-                        className="flex items-center gap-1 px-3 py-1.5 rounded-xl border font-medium cursor-pointer"
+                        className="flex items-center gap-1 px-3 py-2 min-h-[40px] rounded-xl border font-medium cursor-pointer"
                         style={{ borderColor: 'var(--gd-gold)', color: 'var(--gd-gold-strong)' }}
                       >
                         <ArrowLeftRight className="w-3.5 h-3.5" />
                         <span>Compare Old vs New</span>
                       </button>
                     )}
-                    {relatedEntry.productId && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openProduct(relatedEntry.productId!, 'categories', relatedEntry.categoryId, relatedEntry.id)
-                        }
-                        className="px-3 py-1.5 rounded-xl border cursor-pointer"
-                        style={{ borderColor: 'var(--gd-border)' }}
-                      >
-                        Open
-                      </button>
-                    )}
+                    {relatedEntry.productId &&
+                      data.products.some((p) => p.id === relatedEntry.productId) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openProduct(
+                              relatedEntry.productId!,
+                              relatedEntryCatId ? 'categories' : 'notes',
+                              relatedEntryCatId,
+                              relatedEntry.id,
+                            )
+                          }
+                          className="px-3 py-2 min-h-[40px] rounded-xl border cursor-pointer"
+                          style={{ borderColor: 'var(--gd-border)' }}
+                        >
+                          Open
+                        </button>
+                      )}
                   </div>
                 )}
               </div>

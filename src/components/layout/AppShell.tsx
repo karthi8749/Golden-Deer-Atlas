@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Anchor,
   BookOpen,
@@ -51,7 +51,11 @@ const NAV_ITEMS: NavItem[] = [
 
 export const AppShell: React.FC<{
   children: React.ReactNode;
-  onOpenQuickCapture: (tab?: 'note' | 'link' | 'image' | 'doc' | 'task') => void;
+  onOpenQuickCapture: (
+    tab?: 'note' | 'link' | 'image' | 'doc' | 'task',
+    productId?: string,
+    categoryId?: string,
+  ) => void;
   onOpenSearch: () => void;
   onOpenSync: () => void;
   onOpenGuide: () => void;
@@ -69,8 +73,29 @@ export const AppShell: React.FC<{
   } = useWorkspace();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const asideRef = useRef<HTMLElement | null>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement | null>(null);
   const sidebarClosed = data.settings.sidebarCollapsed;
   const isDark = data.settings.theme === 'dark';
+
+  useEffect(() => {
+    if (asideRef.current) {
+      asideRef.current.inert = sidebarClosed;
+    }
+  }, [sidebarClosed]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    mobileDrawerRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -88,11 +113,19 @@ export const AppShell: React.FC<{
       ? data.products.find((p) => p.id === route.productId)
       : undefined;
 
+  const activeCategoryId =
+    currentProduct &&
+    route.categoryId &&
+    data.categories.some((c) => c.id === route.categoryId && c.productId === currentProduct.id)
+      ? route.categoryId
+      : undefined;
+
   const activeNavId: NavSection =
     route.section === 'product-workspace' ? 'products' : route.section;
 
   const pageTitle = (() => {
     if (currentProduct) return currentProduct.name;
+    if (route.section === 'product-workspace') return 'Product Not Found';
     const item = NAV_ITEMS.find((n) => n.id === route.section);
     return item ? item.label : 'Dashboard';
   })();
@@ -109,6 +142,8 @@ export const AppShell: React.FC<{
     >
       {/* Desktop Slide-In / Slide-Out Sidebar — Stretches full height edge-to-edge */}
       <aside
+        ref={asideRef}
+        aria-hidden={sidebarClosed}
         className={`relative hidden md:flex flex-col justify-between shrink-0 h-screen transition-all duration-200 overflow-hidden ${
           sidebarClosed ? 'w-0 border-r-0 opacity-0 pointer-events-none' : 'w-60 border-r opacity-100'
         }`}
@@ -154,7 +189,7 @@ export const AppShell: React.FC<{
               return (
                 <React.Fragment key={item.id}>
                   {showBizHeader && (
-                    <div className="pt-3 pb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400/70">
+                    <div className="pt-3 pb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300/80">
                       Business
                     </div>
                   )}
@@ -182,7 +217,8 @@ export const AppShell: React.FC<{
             <button
               type="button"
               onClick={toggleTheme}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-white/5 cursor-pointer"
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-lg text-xs text-slate-300 hover:bg-white/5 cursor-pointer"
             >
               {isDark ? <Sun className="w-3.5 h-3.5 text-amber-300" /> : <Moon className="w-3.5 h-3.5" />}
               <span>{isDark ? 'Light Mode' : 'Dark Mode'}</span>
@@ -207,11 +243,13 @@ export const AppShell: React.FC<{
               <button
                 type="button"
                 onClick={() => updateSettings({ sidebarCollapsed: !sidebarClosed })}
-                className="hidden md:flex items-center justify-center p-2 rounded-xl border cursor-pointer hover:opacity-85 shrink-0"
+                className="hidden md:flex items-center justify-center min-w-[44px] min-h-[44px] p-2 rounded-xl border cursor-pointer hover:opacity-85 shrink-0"
                 style={{
                   backgroundColor: 'var(--gd-card)',
                   borderColor: 'var(--gd-border)',
                 }}
+                aria-label={sidebarClosed ? 'Open sidebar' : 'Close sidebar'}
+                aria-expanded={!sidebarClosed}
                 title={sidebarClosed ? 'Open sidebar' : 'Close sidebar'}
               >
                 {sidebarClosed ? (
@@ -224,7 +262,8 @@ export const AppShell: React.FC<{
               <button
                 type="button"
                 onClick={() => handleNavClick('dashboard')}
-                className="md:hidden shrink-0 cursor-pointer"
+                className="md:hidden shrink-0 cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"
+                aria-label="Go to Dashboard"
               >
                 <BrandLogo compact />
               </button>
@@ -252,34 +291,36 @@ export const AppShell: React.FC<{
             </div>
 
             {/* Right: Search, Guide, Quick Add, GitHub Upload/Sync */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={onOpenGuide}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs cursor-pointer hover:opacity-85"
+                className="flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] px-2.5 sm:px-3 rounded-xl border text-xs cursor-pointer hover:opacity-85"
                 style={{
                   backgroundColor: 'var(--gd-card)',
                   borderColor: 'var(--gd-border)',
                   color: 'var(--gd-muted)',
                 }}
+                aria-label="Open page guide"
                 title="How to use Golden Deer Atlas"
               >
-                <HelpCircle className="w-3.5 h-3.5" style={{ color: 'var(--gd-gold-strong)' }} />
+                <HelpCircle className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
                 <span className="hidden sm:inline">Guide</span>
               </button>
 
               <button
                 type="button"
                 onClick={onOpenSearch}
-                className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs cursor-pointer hover:opacity-90"
+                className="flex items-center justify-center gap-2 min-w-[44px] min-h-[44px] px-2.5 sm:px-3 rounded-xl border text-xs cursor-pointer hover:opacity-90"
                 style={{
                   backgroundColor: 'var(--gd-card)',
                   borderColor: 'var(--gd-border)',
                   color: 'var(--gd-muted)',
                 }}
+                aria-label="Search workspace (Ctrl+K)"
                 title="Search anything (Ctrl+K)"
               >
-                <Search className="w-3.5 h-3.5" />
+                <Search className="w-4 h-4" />
                 <span className="hidden sm:inline">Search...</span>
               </button>
 
@@ -287,18 +328,25 @@ export const AppShell: React.FC<{
                 type="button"
                 data-tour="topbar-sync"
                 onClick={onOpenSync}
-                className="relative flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors"
+                className="relative flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] px-2.5 sm:px-3 rounded-xl border text-xs font-medium cursor-pointer transition-colors"
                 style={{
                   backgroundColor: hasUnsyncedChanges ? 'var(--gd-gold-soft)' : 'var(--gd-card)',
                   borderColor: hasUnsyncedChanges ? 'var(--gd-gold)' : 'var(--gd-border)',
                   color: hasUnsyncedChanges ? 'var(--gd-gold-strong)' : 'var(--gd-text)',
                 }}
+                aria-label={
+                  syncing
+                    ? 'Syncing with GitHub'
+                    : hasUnsyncedChanges
+                      ? 'Upload unsynced changes to GitHub'
+                      : 'GitHub Sync'
+                }
                 title="Upload to GitHub or Refresh from GitHub across Laptop & Mobile"
               >
                 {syncing ? (
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <RefreshCw className="w-4 h-4 animate-spin" />
                 ) : (
-                  <CloudUpload className="w-3.5 h-3.5" />
+                  <CloudUpload className="w-4 h-4" />
                 )}
                 <span className="hidden sm:inline">
                   {syncing ? 'Syncing...' : hasUnsyncedChanges ? 'Upload to GitHub' : 'GitHub Sync'}
@@ -315,8 +363,9 @@ export const AppShell: React.FC<{
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="md:hidden p-2 rounded-xl border cursor-pointer"
+                className="md:hidden flex items-center justify-center min-w-[44px] min-h-[44px] p-2 rounded-xl border cursor-pointer"
                 style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
                 title="Switch theme"
               >
                 {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
@@ -342,7 +391,7 @@ export const AppShell: React.FC<{
         <button
           type="button"
           onClick={() => handleNavClick('dashboard')}
-          className="flex flex-col items-center gap-0.5 py-1 px-3 text-[11px] cursor-pointer"
+          className="flex flex-col items-center justify-center gap-0.5 py-1 px-3 min-w-[44px] min-h-[44px] text-[11px] cursor-pointer"
           style={{ color: activeNavId === 'dashboard' ? 'var(--gd-gold-strong)' : 'var(--gd-muted)' }}
         >
           <LayoutDashboard className="w-5 h-5" />
@@ -352,7 +401,7 @@ export const AppShell: React.FC<{
         <button
           type="button"
           onClick={() => handleNavClick('products')}
-          className="flex flex-col items-center gap-0.5 py-1 px-3 text-[11px] cursor-pointer"
+          className="flex flex-col items-center justify-center gap-0.5 py-1 px-3 min-w-[44px] min-h-[44px] text-[11px] cursor-pointer"
           style={{ color: activeNavId === 'products' ? 'var(--gd-gold-strong)' : 'var(--gd-muted)' }}
         >
           <FolderKanban className="w-5 h-5" />
@@ -361,8 +410,8 @@ export const AppShell: React.FC<{
 
         <button
           type="button"
-          onClick={() => onOpenQuickCapture('note')}
-          className="flex items-center justify-center w-11 h-11 -mt-4 rounded-2xl shadow-md cursor-pointer"
+          onClick={() => onOpenQuickCapture('note', currentProduct?.id, activeCategoryId)}
+          className="flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] -mt-4 rounded-2xl shadow-md cursor-pointer"
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
           aria-label="Quick Add"
         >
@@ -372,8 +421,9 @@ export const AppShell: React.FC<{
         <button
           type="button"
           onClick={onOpenSync}
-          className="relative flex flex-col items-center gap-0.5 py-1 px-3 text-[11px] cursor-pointer"
+          className="relative flex flex-col items-center justify-center gap-0.5 py-1 px-3 min-w-[44px] min-h-[44px] text-[11px] cursor-pointer"
           style={{ color: hasUnsyncedChanges ? 'var(--gd-gold-strong)' : 'var(--gd-muted)' }}
+          aria-label={hasUnsyncedChanges ? 'GitHub Sync (unsynced changes)' : 'GitHub Sync'}
         >
           <CloudUpload className="w-5 h-5" />
           <span>Sync</span>
@@ -388,8 +438,10 @@ export const AppShell: React.FC<{
         <button
           type="button"
           onClick={() => setMobileMenuOpen(true)}
-          className="flex flex-col items-center gap-0.5 py-1 px-3 text-[11px] cursor-pointer"
+          className="flex flex-col items-center justify-center gap-0.5 py-1 px-3 min-w-[44px] min-h-[44px] text-[11px] cursor-pointer"
           style={{ color: mobileMenuOpen ? 'var(--gd-gold-strong)' : 'var(--gd-muted)' }}
+          aria-label="Open navigation menu"
+          aria-expanded={mobileMenuOpen}
         >
           <Menu className="w-5 h-5" />
           <span>Menu</span>
@@ -401,7 +453,12 @@ export const AppShell: React.FC<{
         <div className="md:hidden fixed inset-0 z-50 flex">
           <div className="flex-1 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
           <div
-            className="relative w-56 max-w-[72vw] h-full overflow-hidden flex flex-col justify-between"
+            ref={mobileDrawerRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+            className="relative w-56 max-w-[72vw] h-full overflow-hidden flex flex-col justify-between outline-none"
             style={{ backgroundColor: '#0F1D36', color: '#E2E8F0' }}
           >
             <SidebarPatternBackdrop />
@@ -426,7 +483,8 @@ export const AppShell: React.FC<{
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-300 hover:bg-white/10"
+                  aria-label="Close navigation menu"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -440,7 +498,7 @@ export const AppShell: React.FC<{
                       key={item.id}
                       type="button"
                       onClick={() => handleNavClick(item.id)}
-                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] text-left"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 min-h-[44px] rounded-xl text-[13px] text-left cursor-pointer"
                       style={{
                         backgroundColor: active ? 'rgba(200,155,60,0.16)' : 'transparent',
                         color: active ? '#E0B85C' : '#E2E8F0',
@@ -460,7 +518,11 @@ export const AppShell: React.FC<{
 
       {/* Toast Notifications */}
       {toasts.length > 0 && (
-        <div className="fixed bottom-20 md:bottom-5 right-3 sm:right-5 z-50 flex flex-col gap-2 max-w-sm">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-24 md:bottom-5 right-3 sm:right-5 z-50 flex flex-col gap-2 max-w-[calc(100vw-1.5rem)] sm:max-w-sm"
+        >
           {toasts.map((t) => (
             <div
               key={t.id}
@@ -480,7 +542,8 @@ export const AppShell: React.FC<{
               <button
                 type="button"
                 onClick={() => dismissToast(t.id)}
-                className="opacity-60 hover:opacity-100 cursor-pointer"
+                aria-label="Dismiss notification"
+                className="min-w-[44px] min-h-[44px] -my-1.5 -mr-2 flex items-center justify-center rounded-lg opacity-75 hover:opacity-100 cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>

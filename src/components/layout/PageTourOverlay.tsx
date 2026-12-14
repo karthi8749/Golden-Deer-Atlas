@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, HelpCircle, X } from 'lucide-react';
 import { RouteState } from '../../context/WorkspaceContext';
 
@@ -7,6 +7,24 @@ interface TourStep {
   title: string;
   text: string;
 }
+
+const PRODUCT_CATEGORY_LANDING_STEPS: TourStep[] = [
+  {
+    selector: '[data-tour="cat-new"]',
+    title: 'Create Category',
+    text: 'Click here to create your own category (or pick a suggestion below).',
+  },
+  {
+    selector: '[data-tour="cat-card"]',
+    title: 'Open Category',
+    text: 'Click any category card to enter its Notes and Visual Canvas.',
+  },
+  {
+    selector: '[data-tour="prod-tools"]',
+    title: 'Workspace Tools',
+    text: 'Jump directly to Product Visual Canvas, All Notes, Suppliers, Buyers, or Financials.',
+  },
+];
 
 function getCandidateSteps(route: RouteState): TourStep[] {
   if (route.section === 'dashboard') {
@@ -141,6 +159,56 @@ function getCandidateSteps(route: RouteState): TourStep[] {
       ];
     }
 
+    if (route.productTab === 'notes') {
+      return [
+        {
+          selector: '[data-tour="lib-add"]',
+          title: 'Add Product Note',
+          text: 'Click here to add a note, finding, or decision with custom fields for this product.',
+        },
+        {
+          selector: '[data-tour="lib-search"]',
+          title: 'Search & Filter Notes',
+          text: 'Search across notes, decision rationales, and custom field values.',
+        },
+        {
+          selector: '[data-tour="lib-compare-check"]',
+          title: 'Compare Any 2 Notes',
+          text: 'Tick Select to Compare on any two entries to diff them side-by-side.',
+        },
+      ];
+    }
+
+    if (route.productTab === 'resources') {
+      return [
+        {
+          selector: '[data-tour="res-add"]',
+          title: 'Add Web Link',
+          text: 'Click here to record a website name, optional URL, and context on what you researched.',
+        },
+        {
+          selector: '[data-tour="res-search"]',
+          title: 'Filter Saved Links',
+          text: 'Search links by domain, takeaway note, or filter by keyword.',
+        },
+      ];
+    }
+
+    if (route.productTab === 'media') {
+      return [
+        {
+          selector: '[data-tour="vis-upload"]',
+          title: 'Upload Images & Docs',
+          text: 'Click Upload Files, drop files below, or press Ctrl+V to paste screenshots.',
+        },
+        {
+          selector: '[data-tour="vis-filters"]',
+          title: 'Filter Media',
+          text: 'Switch between All Files, Images, and Documents or search by title.',
+        },
+      ];
+    }
+
     if (route.productTab === 'financials') {
       return [
         {
@@ -177,23 +245,7 @@ function getCandidateSteps(route: RouteState): TourStep[] {
     }
 
     // Product Categories landing screen
-    return [
-      {
-        selector: '[data-tour="cat-new"]',
-        title: 'Create Category',
-        text: 'Click here to create your own category (or pick a suggestion below).',
-      },
-      {
-        selector: '[data-tour="cat-card"]',
-        title: 'Open Category',
-        text: 'Click any category card to enter its Notes and Visual Canvas.',
-      },
-      {
-        selector: '[data-tour="prod-tools"]',
-        title: 'Workspace Tools',
-        text: 'Jump directly to Product Visual Canvas, All Notes, Suppliers, Buyers, or Financials.',
-      },
-    ];
+    return PRODUCT_CATEGORY_LANDING_STEPS;
   }
 
   if (route.section === 'timeline') {
@@ -362,11 +414,25 @@ export const PageTourOverlay: React.FC<{
 }> = ({ open, route, onClose }) => {
   const [stepIndex, setStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
+  const [tooltipHeight, setTooltipHeight] = useState(180);
+  const [viewport, setViewport] = useState(() => ({
+    vw: typeof window !== 'undefined' ? window.innerWidth : 1024,
+    vh: typeof window !== 'undefined' ? window.innerHeight : 768,
+  }));
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
 
   // Filter steps to only those whose target element is currently mounted & visible on this page
   const activeSteps = useMemo(() => {
     if (!open) return [];
-    return getCandidateSteps(route).filter((s) => isVisible(document.querySelector(s.selector)));
+    const matched = getCandidateSteps(route).filter((s) =>
+      isVisible(document.querySelector(s.selector)),
+    );
+    if (matched.length === 0 && route.section === 'product-workspace' && route.categoryId) {
+      return PRODUCT_CATEGORY_LANDING_STEPS.filter((s) =>
+        isVisible(document.querySelector(s.selector)),
+      );
+    }
+    return matched;
   }, [open, route]);
 
   // Reset to step 0 when opened or page changes
@@ -378,6 +444,10 @@ export const PageTourOverlay: React.FC<{
   const currentStep = activeSteps[safeIndex];
 
   const measure = useCallback(() => {
+    setViewport({
+      vw: typeof window !== 'undefined' ? window.innerWidth : 1024,
+      vh: typeof window !== 'undefined' ? window.innerHeight : 768,
+    });
     if (!open || !currentStep) {
       setTargetRect(null);
       return;
@@ -390,28 +460,83 @@ export const PageTourOverlay: React.FC<{
     setTargetRect(el.getBoundingClientRect());
   }, [currentStep, open]);
 
+  useLayoutEffect(() => {
+    if (!open || !currentStep) {
+      setTargetRect(null);
+      return;
+    }
+    measure();
+  }, [currentStep, measure, open]);
+
   useEffect(() => {
     if (!open || !currentStep) return;
     const el = document.querySelector<HTMLElement>(currentStep.selector);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'center',
+        inline: 'nearest',
+      });
     }
-    const t = setTimeout(measure, 120);
-    window.addEventListener('resize', measure);
-    window.addEventListener('scroll', measure, true);
+
+    let rafId = 0;
+    const scheduleMeasure = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(measure);
+    };
+
+    const t1 = window.setTimeout(measure, 140);
+    const t2 = window.setTimeout(measure, 350);
+    const t3 = window.setTimeout(measure, 600);
+
+    const observer =
+      el && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(scheduleMeasure)
+        : null;
+    if (el && observer) {
+      observer.observe(el);
+    }
+
+    window.addEventListener('resize', scheduleMeasure);
+    window.addEventListener('scroll', scheduleMeasure, true);
+    window.addEventListener('scrollend', scheduleMeasure, true);
+    window.visualViewport?.addEventListener('resize', scheduleMeasure);
+
     return () => {
-      clearTimeout(t);
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('scroll', measure, true);
+      if (rafId) cancelAnimationFrame(rafId);
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+      observer?.disconnect();
+      window.removeEventListener('resize', scheduleMeasure);
+      window.removeEventListener('scroll', scheduleMeasure, true);
+      window.removeEventListener('scrollend', scheduleMeasure, true);
+      window.visualViewport?.removeEventListener('resize', scheduleMeasure);
     };
   }, [currentStep, measure, open]);
+
+  useLayoutEffect(() => {
+    if (!open || !tooltipRef.current) return;
+    const measured = tooltipRef.current.getBoundingClientRect().height;
+    if (measured > 0 && Math.abs(measured - tooltipHeight) > 1) {
+      setTooltipHeight(measured);
+    }
+  }, [open, safeIndex, currentStep, viewport.vw, viewport.vh, targetRect, tooltipHeight]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowRight' && safeIndex < activeSteps.length - 1) setStepIndex(safeIndex + 1);
-      else if (e.key === 'ArrowLeft' && safeIndex > 0) setStepIndex(safeIndex - 1);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === 'ArrowRight' && safeIndex < activeSteps.length - 1) {
+        setStepIndex(safeIndex + 1);
+      } else if (e.key === 'ArrowLeft' && safeIndex > 0) {
+        setStepIndex(safeIndex - 1);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -427,13 +552,23 @@ export const PageTourOverlay: React.FC<{
         onClick={onClose}
       >
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="page-tour-fallback-title"
           className="rounded-2xl p-4 border max-w-xs w-full text-xs space-y-3 shadow-xl"
           style={{ backgroundColor: '#0F1D36', borderColor: '#C89B3C', color: '#F8FAFC' }}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-amber-300">Page Guide</span>
-            <button type="button" onClick={onClose} className="cursor-pointer">
+            <span id="page-tour-fallback-title" className="font-semibold text-amber-300">
+              Page Guide
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close guide"
+              className="min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg text-slate-300 hover:text-white cursor-pointer"
+            >
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -441,7 +576,7 @@ export const PageTourOverlay: React.FC<{
           <button
             type="button"
             onClick={onClose}
-            className="w-full py-2 rounded-xl font-semibold cursor-pointer"
+            className="w-full py-2 min-h-[44px] rounded-xl font-semibold cursor-pointer"
             style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
           >
             Close
@@ -451,21 +586,51 @@ export const PageTourOverlay: React.FC<{
     );
   }
 
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+  const vw = viewport.vw;
+  const vh = viewport.vh;
   const pad = 6;
   const boxLeft = Math.max(4, targetRect.left - pad);
   const boxTop = Math.max(4, targetRect.top - pad);
-  const boxWidth = Math.min(vw - boxLeft - 4, targetRect.width + pad * 2);
-  const boxHeight = targetRect.height + pad * 2;
+  const boxRight = Math.min(vw - 4, targetRect.right + pad);
+  const boxBottom = Math.min(vh - 4, targetRect.bottom + pad);
+  const boxWidth = Math.max(24, boxRight - boxLeft);
+  const boxHeight = Math.max(24, boxBottom - boxTop);
 
-  const tipW = Math.min(320, vw - 24);
-  const spaceBelow = vh - (boxTop + boxHeight);
-  const showBelow = spaceBelow >= 170 || boxTop < 170;
-  const tipTop = showBelow
-    ? Math.min(vh - 160, boxTop + boxHeight + 12)
-    : Math.max(12, boxTop - 160);
-  const tipLeft = Math.max(12, Math.min(vw - tipW - 12, boxLeft));
+  const margin = 12;
+  const gap = 12;
+  const tipW = Math.min(320, Math.max(200, vw - margin * 2));
+  const tipH = Math.min(tooltipHeight, Math.max(120, vh - margin * 2));
+
+  const availBelow = vh - margin - (boxBottom + gap);
+  const availAbove = boxTop - gap - margin;
+  const availRight = vw - margin - (boxRight + gap);
+  const availLeft = boxLeft - gap - margin;
+
+  let tipTop: number;
+  let tipLeft: number;
+
+  if (availBelow >= tipH) {
+    tipTop = boxBottom + gap;
+    tipLeft = boxLeft;
+  } else if (availAbove >= tipH) {
+    tipTop = boxTop - gap - tipH;
+    tipLeft = boxLeft;
+  } else if (availRight >= tipW) {
+    tipLeft = boxRight + gap;
+    tipTop = boxTop;
+  } else if (availLeft >= tipW) {
+    tipLeft = boxLeft - gap - tipW;
+    tipTop = boxTop;
+  } else if (availAbove >= availBelow) {
+    tipTop = margin;
+    tipLeft = boxLeft;
+  } else {
+    tipTop = vh - tipH - margin;
+    tipLeft = boxLeft;
+  }
+
+  tipTop = Math.max(margin, Math.min(vh - tipH - margin, tipTop));
+  tipLeft = Math.max(margin, Math.min(vw - tipW - margin, tipLeft));
 
   return (
     <div className="fixed inset-0 z-50">
@@ -487,11 +652,16 @@ export const PageTourOverlay: React.FC<{
 
       {/* Pointer Tooltip Card positioned directly next to highlighted element */}
       <div
-        className="fixed rounded-2xl p-3.5 border shadow-2xl space-y-2.5 text-xs transition-all duration-200"
+        ref={tooltipRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="page-tour-title"
+        className="fixed rounded-2xl p-3.5 border shadow-2xl space-y-2.5 text-xs transition-all duration-200 overflow-y-auto"
         style={{
           left: tipLeft,
           top: tipTop,
           width: tipW,
+          maxHeight: Math.max(140, vh - margin * 2),
           backgroundColor: '#0F1D36',
           borderColor: '#C89B3C',
           color: '#F8FAFC',
@@ -499,13 +669,22 @@ export const PageTourOverlay: React.FC<{
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 font-semibold" style={{ color: '#E0B85C' }}>
-            <HelpCircle className="w-3.5 h-3.5" />
-            <span>
+          <div
+            id="page-tour-title"
+            className="flex items-center gap-1.5 font-semibold min-w-0"
+            style={{ color: '#E0B85C' }}
+          >
+            <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">
               Step {safeIndex + 1} of {activeSteps.length} · {currentStep.title}
             </span>
           </div>
-          <button type="button" onClick={onClose} className="text-slate-300 hover:text-white cursor-pointer">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close guide"
+            className="min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg text-slate-300 hover:text-white cursor-pointer shrink-0"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -517,7 +696,7 @@ export const PageTourOverlay: React.FC<{
             type="button"
             disabled={safeIndex === 0}
             onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/15 text-slate-200 cursor-pointer disabled:opacity-35"
+            className="flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-lg border border-white/15 text-slate-200 cursor-pointer disabled:opacity-35"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
             <span>Back</span>
@@ -527,7 +706,7 @@ export const PageTourOverlay: React.FC<{
             <button
               type="button"
               onClick={() => setStepIndex((i) => Math.min(activeSteps.length - 1, i + 1))}
-              className="flex items-center gap-1 px-3 py-1 rounded-lg font-semibold cursor-pointer"
+              className="flex items-center gap-1 px-3.5 py-2 min-h-[44px] rounded-lg font-semibold cursor-pointer"
               style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
             >
               <span>Next</span>
@@ -537,7 +716,7 @@ export const PageTourOverlay: React.FC<{
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1 rounded-lg font-semibold cursor-pointer"
+              className="px-3.5 py-2 min-h-[44px] rounded-lg font-semibold cursor-pointer"
               style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
             >
               Done

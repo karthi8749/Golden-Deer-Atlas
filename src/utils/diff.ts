@@ -6,6 +6,7 @@ export interface DiffLine {
 }
 
 export interface FieldDiff {
+  id?: string;
   label: string;
   status: 'same' | 'added' | 'removed' | 'changed';
   oldValue?: string;
@@ -56,28 +57,83 @@ export function computeLineDiff(oldText: string, newText: string): DiffLine[] {
 }
 
 export function computeFieldDiffs(oldFields: CustomField[], newFields: CustomField[]): FieldDiff[] {
-  const oldMap = new Map<string, CustomField>();
-  const newMap = new Map<string, CustomField>();
-  for (const f of oldFields || []) oldMap.set(f.label.trim().toLowerCase(), f);
-  for (const f of newFields || []) newMap.set(f.label.trim().toLowerCase(), f);
-
-  const keys = new Set<string>([...oldMap.keys(), ...newMap.keys()]);
+  const oldList = oldFields || [];
+  const newList = newFields || [];
+  const matchedOld = new Set<number>();
+  const matchedNew = new Set<number>();
   const diffs: FieldDiff[] = [];
 
-  for (const k of keys) {
-    const o = oldMap.get(k);
-    const n = newMap.get(k);
-    if (o && !n) {
-      diffs.push({ label: o.label, status: 'removed', oldValue: o.value });
-    } else if (!o && n) {
-      diffs.push({ label: n.label, status: 'added', newValue: n.value });
-    } else if (o && n) {
-      if (o.value !== n.value) {
-        diffs.push({ label: n.label, status: 'changed', oldValue: o.value, newValue: n.value });
-      } else {
-        diffs.push({ label: n.label, status: 'same', oldValue: o.value, newValue: n.value });
-      }
+  const normLabel = (raw?: string) => (raw || '').trim().toLowerCase();
+  const displayLabel = (raw?: string) => (raw || '').trim() || '(Untitled field)';
+
+  // Pass 1: exact field id + normalized label matches so deleted duplicate-label fields stay accurate
+  const newById = new Map<string, number>();
+  newList.forEach((f, idx) => {
+    if (f.id) newById.set(f.id, idx);
+  });
+  oldList.forEach((o, oi) => {
+    if (!o.id) return;
+    const ni = newById.get(o.id);
+    if (ni === undefined || matchedNew.has(ni)) return;
+    const n = newList[ni];
+    if (normLabel(o.label) !== normLabel(n.label)) return;
+    matchedOld.add(oi);
+    matchedNew.add(ni);
+    diffs.push({
+      id: `id_${o.id}`,
+      label: displayLabel(n.label || o.label),
+      status: o.value !== n.value ? 'changed' : 'same',
+      oldValue: o.value,
+      newValue: n.value,
+    });
+  });
+
+  // Pass 2: pair remaining fields by normalized label + occurrence order (no Map overwrite collisions)
+  const newBuckets = new Map<string, number[]>();
+  newList.forEach((n, ni) => {
+    if (matchedNew.has(ni)) return;
+    const k = normLabel(n.label);
+    const bucket = newBuckets.get(k);
+    if (bucket) bucket.push(ni);
+    else newBuckets.set(k, [ni]);
+  });
+
+  oldList.forEach((o, oi) => {
+    if (matchedOld.has(oi)) return;
+    const k = normLabel(o.label);
+    const bucket = newBuckets.get(k);
+    const ni = bucket && bucket.length > 0 ? bucket.shift() : undefined;
+    if (ni !== undefined) {
+      matchedOld.add(oi);
+      matchedNew.add(ni);
+      const n = newList[ni];
+      diffs.push({
+        id: `pair_${oi}_${ni}`,
+        label: displayLabel(n.label || o.label),
+        status: o.value !== n.value ? 'changed' : 'same',
+        oldValue: o.value,
+        newValue: n.value,
+      });
+    } else {
+      matchedOld.add(oi);
+      diffs.push({
+        id: `old_${oi}`,
+        label: displayLabel(o.label),
+        status: 'removed',
+        oldValue: o.value,
+      });
     }
-  }
+  });
+
+  newList.forEach((n, ni) => {
+    if (matchedNew.has(ni)) return;
+    diffs.push({
+      id: `new_${ni}`,
+      label: displayLabel(n.label),
+      status: 'added',
+      newValue: n.value,
+    });
+  });
+
   return diffs;
 }

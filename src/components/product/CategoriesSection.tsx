@@ -1,19 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
   CheckCircle2,
   Circle,
   Clock,
+  Download,
   ExternalLink,
   FileText,
   FolderPlus,
   Globe,
   History,
-  Link2,
   Pencil,
   Plus,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import {
@@ -49,6 +50,18 @@ const STATE_LABELS: Record<CategoryCompletionState, { label: string; bg: string;
 
 type CategoryInnerTab = 'notes' | 'canvas' | 'media' | 'timeline';
 
+function isSafeHttpUrl(url?: string): url is string {
+  return Boolean(url && /^https?:\/\//i.test(url.trim()));
+}
+
+function isSvgOrHtmlAsset(asset: MediaAsset): boolean {
+  return (
+    asset.mimeType === 'image/svg+xml' ||
+    asset.mimeType === 'text/html' ||
+    /\.(svg|html?)$/i.test(asset.filename)
+  );
+}
+
 export const CategoriesSection: React.FC<{
   product: Product;
   selectedCategoryId?: string;
@@ -56,6 +69,7 @@ export const CategoriesSection: React.FC<{
 }> = ({ product, selectedCategoryId, onSelectCategory }) => {
   const {
     data,
+    route,
     addCategory,
     updateCategory,
     deleteCategory,
@@ -64,15 +78,6 @@ export const CategoriesSection: React.FC<{
     getAssetBlobUrl,
     notify,
   } = useWorkspace();
-
-  const openOrDownloadAsset = async (asset: MediaAsset) => {
-    const url = await getAssetBlobUrl(asset.id);
-    if (!url) {
-      notify('File not cached locally yet — try Sync / Refresh from GitHub.', 'info');
-      return;
-    }
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
 
   const [catTab, setCatTab] = useState<CategoryInnerTab>('notes');
   const [showNewCat, setShowNewCat] = useState(false);
@@ -85,6 +90,80 @@ export const CategoriesSection: React.FC<{
   const [editingEntry, setEditingEntry] = useState<ResearchEntry | null>(null);
   const [deletingEntry, setDeletingEntry] = useState<ResearchEntry | null>(null);
   const [diffEntry, setDiffEntry] = useState<ResearchEntry | null>(null);
+
+  const [highlightedEntryId, setHighlightedEntryId] = useState<string | null>(null);
+  const entryRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  const [lightboxAsset, setLightboxAsset] = useState<MediaAsset | null>(null);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [lightboxLoading, setLightboxLoading] = useState(false);
+
+  // Reset inner tab when switching between categories
+  useEffect(() => {
+    setCatTab('notes');
+  }, [selectedCategoryId]);
+
+  // Honor route.entryId: switch to Notes, scroll to entry, and highlight it
+  useEffect(() => {
+    if (!route.entryId || !selectedCategoryId) return;
+    const match = data.entries.some(
+      (e) => e.id === route.entryId && e.productId === product.id && e.categoryId === selectedCategoryId,
+    );
+    if (!match) return;
+    setCatTab('notes');
+    setHighlightedEntryId(route.entryId);
+    const scrollTimer = window.setTimeout(() => {
+      entryRefs.current.get(route.entryId!)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedEntryId((cur) => (cur === route.entryId ? null : cur));
+    }, 3500);
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [data.entries, product.id, route.entryId, selectedCategoryId]);
+
+  // Load blob URL safely for lightbox preview / download
+  useEffect(() => {
+    if (!lightboxAsset) {
+      setLightboxUrl(null);
+      setLightboxLoading(false);
+      return;
+    }
+    let active = true;
+    setLightboxLoading(true);
+    setLightboxUrl(null);
+    getAssetBlobUrl(lightboxAsset.id)
+      .then((resolved) => {
+        if (!active) return;
+        setLightboxUrl(resolved);
+        setLightboxLoading(false);
+        if (!resolved) {
+          notify('File not cached locally yet — try Sync / Refresh from GitHub.', 'info');
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setLightboxUrl(null);
+        setLightboxLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [getAssetBlobUrl, lightboxAsset, notify]);
+
+  // Escape closes Lightbox
+  useEffect(() => {
+    if (!lightboxAsset) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxAsset(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxAsset]);
 
   const categories = data.categories
     .filter((c) => c.productId === product.id)
@@ -146,10 +225,11 @@ export const CategoriesSection: React.FC<{
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg sm:text-xl font-semibold break-words">{selectedCategory.name}</h2>
+            <h2 className="text-lg sm:text-xl font-semibold break-words min-w-0">{selectedCategory.name}</h2>
 
             <div className="flex items-center gap-1.5 text-xs shrink-0">
               <select
+                aria-label="Category completion status"
                 value={selectedCategory.completionState}
                 onChange={(e) =>
                   updateCategory(selectedCategory.id, {
@@ -174,6 +254,7 @@ export const CategoriesSection: React.FC<{
                 className="p-2 rounded-xl border cursor-pointer"
                 style={{ borderColor: 'var(--gd-border)' }}
                 title="Edit Category"
+                aria-label="Edit Category"
               >
                 <Pencil className="w-3.5 h-3.5" />
               </button>
@@ -183,6 +264,7 @@ export const CategoriesSection: React.FC<{
                 className="p-2 rounded-xl border cursor-pointer hover:text-red-500"
                 style={{ borderColor: 'var(--gd-border)' }}
                 title="Delete Category"
+                aria-label="Delete Category"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -203,7 +285,8 @@ export const CategoriesSection: React.FC<{
                 required
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
-                className="px-3 py-2 rounded-xl border bg-transparent"
+                placeholder="Category name"
+                className="px-3 py-2 rounded-xl border bg-transparent min-w-0"
                 style={{ borderColor: 'var(--gd-border)' }}
               />
               <input
@@ -211,7 +294,7 @@ export const CategoriesSection: React.FC<{
                 placeholder="Description (optional)"
                 value={newCatDesc}
                 onChange={(e) => setNewCatDesc(e.target.value)}
-                className="px-3 py-2 rounded-xl border bg-transparent"
+                className="px-3 py-2 rounded-xl border bg-transparent min-w-0"
                 style={{ borderColor: 'var(--gd-border)' }}
               />
             </div>
@@ -306,22 +389,33 @@ export const CategoriesSection: React.FC<{
                   );
                   const imageAssets = attachedAssets.filter((a) => a.kind === 'image');
                   const fileAssets = attachedAssets.filter((a) => a.kind !== 'image');
+                  const isHighlighted = highlightedEntryId === entry.id;
                   return (
                     <div
                       key={entry.id}
-                      className="rounded-2xl p-4 border flex flex-col justify-between gap-3"
-                      style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+                      ref={(el) => {
+                        if (el) entryRefs.current.set(entry.id, el);
+                        else entryRefs.current.delete(entry.id);
+                      }}
+                      className="rounded-2xl p-4 border flex flex-col justify-between gap-3 transition-shadow min-w-0"
+                      style={{
+                        backgroundColor: 'var(--gd-card)',
+                        borderColor: isHighlighted ? '#C89B3C' : 'var(--gd-border)',
+                        boxShadow: isHighlighted ? '0 0 0 2px rgba(200,155,60,0.4)' : undefined,
+                      }}
                     >
-                      <div className="space-y-2.5">
+                      <div className="space-y-2.5 min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                          <div>
+                          <div className="min-w-0">
                             <span
                               className="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium capitalize"
                               style={{ backgroundColor: 'var(--gd-brown-soft)', color: 'var(--gd-brown)' }}
                             >
                               {entry.entryType === 'box' ? 'Research' : entry.entryType}
                             </span>
-                            <h3 className="text-sm sm:text-base font-semibold mt-1">{entry.title}</h3>
+                            <h3 className="text-sm sm:text-base font-semibold mt-1 break-words">
+                              {entry.title}
+                            </h3>
                           </div>
 
                           <div className="flex items-center gap-1 shrink-0">
@@ -331,6 +425,7 @@ export const CategoriesSection: React.FC<{
                               className="p-1.5 rounded-lg border cursor-pointer"
                               style={{ borderColor: 'var(--gd-border)' }}
                               title="Save snapshot"
+                              aria-label={`Save snapshot for ${entry.title}`}
                             >
                               <History className="w-3.5 h-3.5" />
                             </button>
@@ -343,6 +438,7 @@ export const CategoriesSection: React.FC<{
                               className="p-1.5 rounded-lg border cursor-pointer"
                               style={{ borderColor: 'var(--gd-border)' }}
                               title="Edit"
+                              aria-label={`Edit ${entry.title}`}
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
@@ -352,6 +448,7 @@ export const CategoriesSection: React.FC<{
                               className="p-1.5 rounded-lg border cursor-pointer hover:text-red-500"
                               style={{ borderColor: 'var(--gd-border)' }}
                               title="Delete"
+                              aria-label={`Delete ${entry.title}`}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -359,14 +456,14 @@ export const CategoriesSection: React.FC<{
                         </div>
 
                         {entry.content && (
-                          <p className="text-xs sm:text-sm whitespace-pre-line leading-relaxed">
+                          <p className="text-xs sm:text-sm whitespace-pre-line leading-relaxed break-words">
                             {entry.content}
                           </p>
                         )}
 
                         {entry.decisionRationale && (
                           <div
-                            className="rounded-xl p-2.5 text-xs border"
+                            className="rounded-xl p-2.5 text-xs border break-words"
                             style={{ backgroundColor: 'var(--gd-gold-soft)', borderColor: 'var(--gd-gold)' }}
                           >
                             <strong>Why:</strong> {entry.decisionRationale}
@@ -379,9 +476,25 @@ export const CategoriesSection: React.FC<{
                             style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
                           >
                             {entry.customFields.map((cf) => (
-                              <div key={cf.id} className="px-3 py-1.5 flex justify-between gap-2">
-                                <span style={{ color: 'var(--gd-muted)' }}>{cf.label}</span>
-                                <span className="font-semibold">{cf.value}</span>
+                              <div key={cf.id} className="px-3 py-1.5 flex items-start justify-between gap-2 min-w-0">
+                                <span className="min-w-0 break-words" style={{ color: 'var(--gd-muted)' }}>
+                                  {cf.label || '(Unnamed)'}
+                                </span>
+                                {cf.type === 'url' && isSafeHttpUrl(cf.value) ? (
+                                  <a
+                                    href={cf.value.trim()}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="font-semibold underline min-w-0 break-all text-right"
+                                    style={{ color: 'var(--gd-gold-strong)' }}
+                                  >
+                                    {cf.value}
+                                  </a>
+                                ) : (
+                                  <span className="font-semibold min-w-0 break-words text-right">
+                                    {cf.value}
+                                  </span>
+                                )}
                               </div>
                             ))}
                           </div>
@@ -392,18 +505,18 @@ export const CategoriesSection: React.FC<{
                             {attachedResources.map((res) => (
                               <div
                                 key={res.id}
-                                className="rounded-xl px-3 py-2 border text-xs space-y-0.5"
+                                className="rounded-xl px-3 py-2 border text-xs space-y-0.5 min-w-0"
                                 style={{
                                   backgroundColor: 'var(--gd-subtle)',
                                   borderColor: 'var(--gd-border)',
                                 }}
                               >
-                                <div className="flex items-center justify-between gap-2">
-                                  {res.url ? (
+                                <div className="flex items-center justify-between gap-2 min-w-0">
+                                  {isSafeHttpUrl(res.url) ? (
                                     <a
-                                      href={res.url}
+                                      href={res.url.trim()}
                                       target="_blank"
-                                      rel="noreferrer"
+                                      rel="noopener noreferrer"
                                       onClick={(e) => e.stopPropagation()}
                                       className="inline-flex items-center gap-1.5 font-semibold hover:underline min-w-0"
                                       style={{ color: 'var(--gd-gold-strong)' }}
@@ -429,7 +542,7 @@ export const CategoriesSection: React.FC<{
                                   )}
                                 </div>
                                 {res.takeaway && (
-                                  <p className="text-xs leading-snug" style={{ color: 'var(--gd-muted)' }}>
+                                  <p className="text-xs leading-snug break-words" style={{ color: 'var(--gd-muted)' }}>
                                     {res.takeaway}
                                   </p>
                                 )}
@@ -444,10 +557,11 @@ export const CategoriesSection: React.FC<{
                               <button
                                 key={ast.id}
                                 type="button"
-                                onClick={() => void openOrDownloadAsset(ast)}
+                                onClick={() => setLightboxAsset(ast)}
                                 className="rounded-xl overflow-hidden border cursor-pointer hover:opacity-90 text-left"
                                 style={{ borderColor: 'var(--gd-border)' }}
-                                title={`Open ${ast.filename}`}
+                                title={`Preview ${ast.filename}`}
+                                aria-label={`Preview ${ast.filename}`}
                               >
                                 <AssetPreview asset={ast} className="w-full h-24 object-cover" />
                               </button>
@@ -461,13 +575,14 @@ export const CategoriesSection: React.FC<{
                               <button
                                 key={ast.id}
                                 type="button"
-                                onClick={() => void openOrDownloadAsset(ast)}
+                                onClick={() => setLightboxAsset(ast)}
                                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer hover:opacity-85 max-w-full"
                                 style={{
                                   backgroundColor: 'var(--gd-subtle)',
                                   borderColor: 'var(--gd-border)',
                                 }}
-                                title={`Open ${ast.filename}`}
+                                title={`Open or download ${ast.filename}`}
+                                aria-label={`Open or download ${ast.filename}`}
                               >
                                 <FileText className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--gd-gold)' }} />
                                 <span className="truncate max-w-[210px] font-medium">{ast.filename}</span>
@@ -521,6 +636,107 @@ export const CategoriesSection: React.FC<{
         {/* 4. TIMELINE */}
         {catTab === 'timeline' && (
           <TimelineView scopedProductId={product.id} scopedCategoryId={selectedCategory.id} />
+        )}
+
+        {/* In-App Lightbox & Safe Download Modal */}
+        {lightboxAsset && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75"
+            onClick={() => setLightboxAsset(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="cat-lightbox-title"
+              className="w-full max-w-3xl rounded-2xl border overflow-hidden max-h-[90vh] flex flex-col"
+              style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div
+                className="px-4 py-3 border-b flex items-center justify-between gap-2"
+                style={{ borderColor: 'var(--gd-border)' }}
+              >
+                <span id="cat-lightbox-title" className="text-sm font-semibold truncate">
+                  {lightboxAsset.title}
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  {lightboxUrl && (
+                    <a
+                      href={lightboxUrl}
+                      download={lightboxAsset.filename}
+                      className="px-3 py-1 rounded-lg border text-xs cursor-pointer inline-flex items-center gap-1"
+                      style={{ borderColor: 'var(--gd-border)' }}
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setLightboxAsset(null)}
+                    className="p-1 cursor-pointer"
+                    aria-label="Close preview"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="p-4 overflow-auto flex-1 flex items-center justify-center">
+                {lightboxLoading ? (
+                  <div className="py-10 text-xs" style={{ color: 'var(--gd-muted)' }}>
+                    Loading attachment...
+                  </div>
+                ) : !lightboxUrl ? (
+                  <div className="text-center space-y-2 py-10 text-xs">
+                    <FileText className="w-10 h-10 mx-auto" style={{ color: 'var(--gd-gold-strong)' }} />
+                    <div className="font-semibold">{lightboxAsset.filename}</div>
+                    <p style={{ color: 'var(--gd-muted)' }}>
+                      File not cached locally yet — try Sync / Refresh from GitHub.
+                    </p>
+                  </div>
+                ) : lightboxAsset.kind === 'image' && !isSvgOrHtmlAsset(lightboxAsset) ? (
+                  <img
+                    src={lightboxUrl}
+                    alt={lightboxAsset.title}
+                    className="max-h-[70vh] w-auto object-contain rounded-lg"
+                  />
+                ) : lightboxAsset.mimeType === 'application/pdf' ? (
+                  <div className="w-full space-y-3">
+                    <iframe
+                      src={lightboxUrl}
+                      title={lightboxAsset.title}
+                      className="w-full h-[65vh] rounded-lg"
+                    />
+                    <div className="flex justify-center">
+                      <a
+                        href={lightboxUrl}
+                        download={lightboxAsset.filename}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold"
+                        style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download {lightboxAsset.filename}</span>
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-center space-y-3 py-10 text-xs">
+                    <FileText className="w-10 h-10 mx-auto" style={{ color: 'var(--gd-gold-strong)' }} />
+                    <div className="font-semibold">{lightboxAsset.filename}</div>
+                    <a
+                      href={lightboxUrl}
+                      download={lightboxAsset.filename}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-semibold"
+                      style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download {lightboxAsset.filename}</span>
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         )}
 
         <ResearchBoxEditor
@@ -598,7 +814,7 @@ export const CategoriesSection: React.FC<{
               placeholder="Category name"
               value={newCatName}
               onChange={(e) => setNewCatName(e.target.value)}
-              className="px-3 py-2 rounded-xl border bg-transparent"
+              className="px-3 py-2 rounded-xl border bg-transparent min-w-0"
               style={{ borderColor: 'var(--gd-border)' }}
             />
             <input
@@ -606,7 +822,7 @@ export const CategoriesSection: React.FC<{
               placeholder="Description (optional)"
               value={newCatDesc}
               onChange={(e) => setNewCatDesc(e.target.value)}
-              className="px-3 py-2 rounded-xl border bg-transparent"
+              className="px-3 py-2 rounded-xl border bg-transparent min-w-0"
               style={{ borderColor: 'var(--gd-border)' }}
             />
           </div>
@@ -672,12 +888,20 @@ export const CategoriesSection: React.FC<{
             return (
               <div
                 key={cat.id}
+                role="button"
+                tabIndex={0}
                 data-tour={idx === 0 ? 'cat-card' : undefined}
                 onClick={() => onSelectCategory(cat.id)}
-                className="rounded-2xl p-4 border cursor-pointer transition-all hover:shadow-md flex flex-col justify-between gap-3"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectCategory(cat.id);
+                  }
+                }}
+                className="rounded-2xl p-4 border cursor-pointer transition-all hover:shadow-md flex flex-col justify-between gap-3 focus-visible:outline-2 focus-visible:outline-[#C89B3C]"
                 style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
               >
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <span
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
@@ -694,9 +918,9 @@ export const CategoriesSection: React.FC<{
                       {formatRelativeTime(cat.updatedAt)}
                     </span>
                   </div>
-                  <h3 className="text-base font-semibold">{cat.name}</h3>
+                  <h3 className="text-base font-semibold break-words">{cat.name}</h3>
                   {cat.description && (
-                    <p className="text-xs line-clamp-2" style={{ color: 'var(--gd-muted)' }}>
+                    <p className="text-xs line-clamp-2 break-words" style={{ color: 'var(--gd-muted)' }}>
                       {cat.description}
                     </p>
                   )}

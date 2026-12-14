@@ -1,16 +1,25 @@
-import React, { useId } from 'react';
+import React, { useId, useState } from 'react';
 
 export const GoldenDeerLoader: React.FC<{
   size?: number;
   label?: string;
   sublabel?: string;
   compact?: boolean;
-}> = ({ size = 152, label, sublabel, compact = false }) => {
+  syncWithBoot?: boolean;
+}> = ({ size = 152, label, sublabel, compact = false, syncWithBoot = false }) => {
   const uid = useId().replace(/:/g, '');
   const arc1Id = `gd-arc1-${uid}`;
   const arc2Id = `gd-arc2-${uid}`;
   const dotsId = `gd-dots-${uid}`;
   const auraId = `gd-aura-${uid}`;
+  const [bootDelayMs] = useState<number>(() => {
+    if (!syncWithBoot || typeof window === 'undefined') return 0;
+    const t0 = (window as Window & { __gdSplashT0?: number }).__gdSplashT0;
+    if (typeof t0 !== 'number') return 0;
+    return Math.max(0, Math.round(performance.now() - t0));
+  });
+  const animSyncStyle = bootDelayMs > 0 ? { animationDelay: `-${bootDelayMs}ms` } : undefined;
+  const logoSrc = compact || size <= 220 ? './deer-logo-sm.png' : './deer-logo.png';
 
   return (
     <div className="flex flex-col items-center justify-center gap-3 select-none">
@@ -88,10 +97,11 @@ export const GoldenDeerLoader: React.FC<{
             strokeLinecap="round"
             strokeDasharray="0.1 4.5563"
             className="gd-animate-spin-ccw"
+            style={animSyncStyle}
           />
 
           {/* Outer clockwise rotating dual opposing gold sweep arcs */}
-          <g className="gd-animate-spin-cw">
+          <g className="gd-animate-spin-cw" style={animSyncStyle}>
             <circle
               cx="100"
               cy="100"
@@ -117,12 +127,12 @@ export const GoldenDeerLoader: React.FC<{
           </g>
         </svg>
 
-        {/* Untouched original Golden Deer emblem centered smoothly inside the SVG rings */}
+        {/* Centered Golden Deer emblem inside the SVG rings */}
         <img
-          src="./deer-logo.png"
+          src={logoSrc}
           alt="Golden Deer Atlas"
           className="absolute object-contain gd-animate-pulse-soft pointer-events-none"
-          style={{ width: '58%', height: '58%' }}
+          style={{ width: '58%', height: '58%', ...animSyncStyle }}
         />
       </div>
 

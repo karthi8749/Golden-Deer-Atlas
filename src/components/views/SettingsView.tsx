@@ -26,15 +26,19 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
   } = useWorkspace();
 
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmDemo, setConfirmDemo] = useState(false);
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
     try {
       const text = await file.text();
       await importBackupJson(text);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Failed to import JSON backup.', 'error');
+    } finally {
+      input.value = '';
     }
   };
 
@@ -47,12 +51,7 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
         className="rounded-2xl p-5 border flex flex-col sm:flex-row items-center gap-4"
         style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
       >
-        <div
-          className="w-28 h-28 rounded-2xl flex items-center justify-center shrink-0"
-          style={{ backgroundColor: '#0F1D36' }}
-        >
-          <BrandLogo />
-        </div>
+        <BrandLogo className="sm:mx-0" />
         <div className="space-y-2 flex-1 w-full text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="space-y-1 block">
@@ -161,17 +160,17 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
           </button>
 
           <label
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-medium cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-medium cursor-pointer focus-within:ring-2 focus-within:ring-amber-400"
             style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
           >
             <Upload className="w-4 h-4" />
             <span>Restore JSON Backup</span>
-            <input type="file" accept=".json" className="hidden" onChange={handleImport} />
+            <input type="file" accept=".json,application/json" className="sr-only" onChange={handleImport} />
           </label>
 
           <button
             type="button"
-            onClick={loadDemoShowcase}
+            onClick={() => setConfirmDemo(true)}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-medium cursor-pointer"
             style={{ borderColor: 'var(--gd-gold)', color: 'var(--gd-gold-strong)' }}
           >
@@ -182,8 +181,8 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
           <button
             type="button"
             onClick={() => setConfirmReset(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-medium cursor-pointer text-red-500"
-            style={{ borderColor: 'rgba(185,28,28,0.35)' }}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-medium cursor-pointer"
+            style={{ borderColor: 'rgba(185,28,28,0.35)', color: 'var(--gd-danger)' }}
           >
             <RotateCcw className="w-4 h-4" />
             <span>Reset / Start Fresh</span>
@@ -192,14 +191,36 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
       </div>
 
       <ConfirmModal
+        open={confirmDemo}
+        title="Load Sample Cocopeat Demo?"
+        message="This replaces your current local products, notes, canvas boards, and cached media on this device with the optional Cocopeat sample showcase."
+        confirmLabel="Load Sample Demo"
+        onCancel={() => setConfirmDemo(false)}
+        onConfirm={async () => {
+          try {
+            await loadDemoShowcase();
+          } catch (err) {
+            notify(err instanceof Error ? err.message : 'Failed to load sample demo.', 'error');
+          } finally {
+            setConfirmDemo(false);
+          }
+        }}
+      />
+
+      <ConfirmModal
         open={confirmReset}
         title="Reset Golden Deer Atlas Workspace?"
         message="This clears all local notes, categories, links, images, suppliers, and financial sheets on this device, restoring a fresh Cocopeat workspace."
         confirmLabel="Reset Workspace"
         onCancel={() => setConfirmReset(false)}
         onConfirm={async () => {
-          await resetWorkspace();
-          setConfirmReset(false);
+          try {
+            await resetWorkspace();
+          } catch (err) {
+            notify(err instanceof Error ? err.message : 'Failed to reset workspace.', 'error');
+          } finally {
+            setConfirmReset(false);
+          }
         }}
       />
     </div>

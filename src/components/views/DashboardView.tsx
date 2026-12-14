@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Compass,
+  FolderKanban,
   HelpCircle,
   Plus,
   Sparkles,
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { TimelineEvent } from '../../types/workspace';
 import { formatRelativeTime } from '../../utils/format';
 import { AssetPreview } from '../common/AssetPreview';
 import { QuickCaptureTab } from '../layout/QuickCaptureModal';
@@ -27,7 +29,17 @@ export const DashboardView: React.FC<{
 
   const [newProductOpen, setNewProductOpen] = useState(false);
 
+  useEffect(() => {
+    if (!newProductOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNewProductOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [newProductOpen]);
+
   const activeProducts = data.products.filter((p) => !p.archived);
+  const archivedCount = data.products.length - activeProducts.length;
 
   // Continue Research context
   const lastProduct =
@@ -43,11 +55,120 @@ export const DashboardView: React.FC<{
       ) || data.entries.find((e) => e.productId === lastProduct.id)
     : undefined;
 
+  const lastProductHasWork = lastProduct
+    ? data.categories.some((c) => c.productId === lastProduct.id) ||
+      data.entries.some((e) => e.productId === lastProduct.id) ||
+      data.canvasNodes.some((n) => n.productId === lastProduct.id) ||
+      Boolean(lastProduct.pendingQuestions || lastProduct.nextPlannedAction)
+    : false;
+
   const isBlankWorkspace =
+    data.products.length === 0 &&
     data.entries.length === 0 &&
     data.categories.length === 0 &&
     data.resources.length === 0 &&
+    data.assets.length === 0 &&
+    data.contacts.length === 0 &&
+    data.exportKnowledge.length === 0 &&
+    data.financialScenarios.length === 0 &&
+    data.tasks.length === 0 &&
+    data.canvasNodes.length === 0 &&
     !data.settings.demoBannerDismissed;
+
+  const handleActivityClick = (ev: TimelineEvent) => {
+    const prod = ev.productId ? data.products.find((p) => p.id === ev.productId) : undefined;
+    const validCatId =
+      prod &&
+      ev.categoryId &&
+      data.categories.some((c) => c.id === ev.categoryId && c.productId === prod.id)
+        ? ev.categoryId
+        : undefined;
+
+    if (ev.entityType === 'entry' || ev.entityType === 'revision') {
+      const entry = data.entries.find((e) => e.id === ev.entityId);
+      if (entry?.productId && data.products.some((p) => p.id === entry.productId)) {
+        const entryCatId =
+          entry.categoryId &&
+          data.categories.some((c) => c.id === entry.categoryId && c.productId === entry.productId)
+            ? entry.categoryId
+            : undefined;
+        openProduct(entry.productId, entryCatId ? 'categories' : 'notes', entryCatId, entry.id);
+        return;
+      }
+      if (entry) {
+        navigate({ section: 'library' });
+        return;
+      }
+      if (prod) {
+        openProduct(prod.id, validCatId ? 'categories' : 'notes', validCatId);
+        return;
+      }
+      navigate({ section: 'timeline' });
+      return;
+    }
+
+    if (prod) {
+      if (validCatId) {
+        openProduct(prod.id, 'categories', validCatId);
+        return;
+      }
+      if (ev.entityType === 'resource') {
+        openProduct(prod.id, 'resources');
+        return;
+      }
+      if (ev.entityType === 'asset') {
+        openProduct(prod.id, 'media');
+        return;
+      }
+      if (ev.entityType === 'financial') {
+        openProduct(prod.id, 'financials');
+        return;
+      }
+      if (ev.entityType === 'contact') {
+        const contact = data.contacts.find((c) => c.id === ev.entityId);
+        if (contact?.role === 'buyer') {
+          openProduct(prod.id, 'buyers');
+          return;
+        }
+        if (contact?.role === 'supplier') {
+          openProduct(prod.id, 'suppliers');
+          return;
+        }
+        navigate({ section: 'contacts' });
+        return;
+      }
+      if (ev.entityType === 'task') {
+        navigate({ section: 'tasks' });
+        return;
+      }
+      openProduct(prod.id, 'categories');
+      return;
+    }
+
+    switch (ev.entityType) {
+      case 'contact':
+        navigate({ section: 'contacts' });
+        break;
+      case 'knowledge':
+        navigate({ section: 'export-knowledge' });
+        break;
+      case 'financial':
+        navigate({ section: 'financials' });
+        break;
+      case 'task':
+        navigate({ section: 'tasks' });
+        break;
+      case 'resource':
+        navigate({ section: 'resources' });
+        break;
+      case 'asset':
+        navigate({ section: 'visuals' });
+        break;
+      default:
+        navigate({ section: 'timeline' });
+        break;
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -66,7 +187,7 @@ export const DashboardView: React.FC<{
               <button
                 type="button"
                 onClick={onOpenGuide}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-xl border font-medium cursor-pointer"
+                className="flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-xl border font-medium cursor-pointer"
                 style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
               >
                 <HelpCircle className="w-3.5 h-3.5" />
@@ -76,7 +197,7 @@ export const DashboardView: React.FC<{
             <button
               type="button"
               onClick={loadDemoShowcase}
-              className="px-3 py-1.5 rounded-xl font-semibold cursor-pointer"
+              className="px-3 py-2 min-h-[44px] rounded-xl font-semibold cursor-pointer"
               style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
             >
               Load Sample Demo
@@ -84,7 +205,7 @@ export const DashboardView: React.FC<{
             <button
               type="button"
               onClick={() => updateSettings({ demoBannerDismissed: true })}
-              className="px-2.5 py-1.5 rounded-xl border cursor-pointer"
+              className="px-3 py-2 min-h-[44px] rounded-xl border cursor-pointer"
               style={{ borderColor: 'var(--gd-border)' }}
             >
               Dismiss
@@ -94,7 +215,7 @@ export const DashboardView: React.FC<{
       )}
 
       {/* Continue Research Card */}
-      {lastProduct && (data.entries.length > 0 || data.categories.length > 0 || lastProduct.pendingQuestions || lastProduct.nextPlannedAction) && (
+      {lastProduct && lastProductHasWork && (
         <div
           className="rounded-2xl p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-gold)' }}
@@ -139,7 +260,7 @@ export const DashboardView: React.FC<{
             type="button"
             data-tour="dash-resume"
             onClick={resumeResearch}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold shrink-0 cursor-pointer whitespace-nowrap"
+            className="flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold shrink-0 cursor-pointer whitespace-nowrap"
             style={{ backgroundColor: 'var(--gd-navy)', color: '#FFFFFF' }}
           >
             <span>Resume</span>
@@ -157,7 +278,7 @@ export const DashboardView: React.FC<{
               type="button"
               data-tour="dash-add-product"
               onClick={() => setNewProductOpen(true)}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
               style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
             >
               <Plus className="w-3.5 h-3.5" />
@@ -165,88 +286,135 @@ export const DashboardView: React.FC<{
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {activeProducts.map((prod, idx) => {
-              const prodCats = data.categories.filter((c) => c.productId === prod.id);
-              const prodEntries = data.entries.filter((e) => e.productId === prod.id);
-              const prodNodes = data.canvasNodes.filter((n) => n.productId === prod.id);
-              const prodStages = data.stages.filter((s) => s.productId === prod.id);
-              const doneStages = prodStages.filter((s) => s.completed).length;
-              const cover = prod.coverAssetId
-                ? data.assets.find((a) => a.id === prod.coverAssetId)
-                : undefined;
-
-              return (
-                <div
-                  key={prod.id}
-                  data-tour={idx === 0 ? 'dash-product-card' : undefined}
-                  onClick={() => openProduct(prod.id, 'categories')}
-                  className="rounded-2xl border overflow-hidden cursor-pointer transition-all hover:shadow-md flex flex-col justify-between"
-                  style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+          {activeProducts.length === 0 ? (
+            <div
+              className="rounded-2xl p-8 border border-dashed text-center space-y-2.5 text-xs"
+              style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+            >
+              <FolderKanban className="w-8 h-8 mx-auto" style={{ color: 'var(--gd-gold-strong)' }} />
+              <div className="text-sm font-semibold">
+                {archivedCount > 0 ? 'No active products' : 'No products added yet'}
+              </div>
+              <p className="max-w-md mx-auto" style={{ color: 'var(--gd-muted)' }}>
+                {archivedCount > 0
+                  ? `You have ${archivedCount} archived product${archivedCount > 1 ? 's' : ''}. Open My Products to restore one or add a new product workspace.`
+                  : 'Create your first export product workspace (e.g. Cocopeat, Spices, Charcoal) to organize categories, notes, suppliers, and cost sheets.'}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setNewProductOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-xl font-semibold cursor-pointer"
+                  style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
                 >
-                  {cover && (
-                    <div className="border-b" style={{ borderColor: 'var(--gd-border)' }}>
-                      <AssetPreview asset={cover} className="w-full h-32 object-cover" />
-                    </div>
-                  )}
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Product</span>
+                </button>
+                {archivedCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => navigate({ section: 'products' })}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-xl border font-medium cursor-pointer"
+                    style={{ borderColor: 'var(--gd-border)' }}
+                  >
+                    <span>View My Products</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {activeProducts.map((prod, idx) => {
+                const prodCats = data.categories.filter((c) => c.productId === prod.id);
+                const prodEntries = data.entries.filter((e) => e.productId === prod.id);
+                const prodNodes = data.canvasNodes.filter((n) => n.productId === prod.id);
+                const prodStages = data.stages.filter((s) => s.productId === prod.id);
+                const doneStages = prodStages.filter((s) => s.completed).length;
+                const cover = prod.coverAssetId
+                  ? data.assets.find((a) => a.id === prod.coverAssetId)
+                  : undefined;
 
-                  <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
-                    <div className="space-y-1.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-base font-semibold">{prod.name}</h3>
-                        <span
-                          className="px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0"
-                          style={{ backgroundColor: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' }}
-                        >
-                          {prod.status || 'Exploring'}
-                        </span>
+                return (
+                  <div
+                    key={prod.id}
+                    role="button"
+                    tabIndex={0}
+                    data-tour={idx === 0 ? 'dash-product-card' : undefined}
+                    onClick={() => openProduct(prod.id, 'categories')}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openProduct(prod.id, 'categories');
+                      }
+                    }}
+                    aria-label={`Open ${prod.name} workspace`}
+                    className="rounded-2xl border overflow-hidden cursor-pointer transition-all hover:shadow-md flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C89B3C]"
+                    style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+                  >
+                    {cover && (
+                      <div className="border-b" style={{ borderColor: 'var(--gd-border)' }}>
+                        <AssetPreview asset={cover} className="w-full h-32 object-cover" />
+                      </div>
+                    )}
+
+                    <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
+                      <div className="space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="text-base font-semibold">{prod.name}</h3>
+                          <span
+                            className="px-2 py-0.5 rounded-full text-[11px] font-medium shrink-0"
+                            style={{ backgroundColor: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' }}
+                          >
+                            {prod.status || 'Exploring'}
+                          </span>
+                        </div>
+
+                        {prod.description && (
+                          <p className="text-xs line-clamp-2" style={{ color: 'var(--gd-muted)' }}>
+                            {prod.description}
+                          </p>
+                        )}
                       </div>
 
-                      {prod.description && (
-                        <p className="text-xs line-clamp-2" style={{ color: 'var(--gd-muted)' }}>
-                          {prod.description}
-                        </p>
-                      )}
-                    </div>
+                      <div className="space-y-2 pt-2">
+                        {prodStages.length > 0 && (
+                          <div className="space-y-1 text-xs">
+                            <div className="flex justify-between" style={{ color: 'var(--gd-muted)' }}>
+                              <span>Research Stages</span>
+                              <span className="font-medium">
+                                {doneStages}/{prodStages.length}
+                              </span>
+                            </div>
+                            <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--gd-subtle)' }}>
+                              <div
+                                className="h-full rounded-full"
+                                style={{
+                                  width: `${Math.round((doneStages / prodStages.length) * 100)}%`,
+                                  backgroundColor: '#C89B3C',
+                                }}
+                              />
+                            </div>
+                          </div>
+                        )}
 
-                    <div className="space-y-2 pt-2">
-                      {prodStages.length > 0 && (
-                        <div className="space-y-1 text-xs">
-                          <div className="flex justify-between" style={{ color: 'var(--gd-muted)' }}>
-                            <span>Research Stages</span>
-                            <span className="font-medium">
-                              {doneStages}/{prodStages.length}
-                            </span>
-                          </div>
-                          <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--gd-subtle)' }}>
-                            <div
-                              className="h-full rounded-full"
-                              style={{
-                                width: `${Math.round((doneStages / prodStages.length) * 100)}%`,
-                                backgroundColor: '#C89B3C',
-                              }}
-                            />
-                          </div>
+                        <div
+                          className="pt-2 border-t flex items-center justify-between text-xs"
+                          style={{ borderColor: 'var(--gd-border)' }}
+                        >
+                          <span style={{ color: 'var(--gd-muted)' }}>
+                            {prodCats.length} categories · {prodEntries.length} notes · {prodNodes.length} canvas
+                          </span>
+                          <span className="font-semibold shrink-0" style={{ color: 'var(--gd-gold-strong)' }}>
+                            Open →
+                          </span>
                         </div>
-                      )}
-
-                      <div
-                        className="pt-2 border-t flex items-center justify-between text-xs"
-                        style={{ borderColor: 'var(--gd-border)' }}
-                      >
-                        <span style={{ color: 'var(--gd-muted)' }}>
-                          {prodCats.length} categories · {prodEntries.length} notes · {prodNodes.length} canvas
-                        </span>
-                        <span className="font-semibold shrink-0" style={{ color: 'var(--gd-gold-strong)' }}>
-                          Open →
-                        </span>
                       </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Right Column: Recent Activity Only */}
@@ -256,7 +424,7 @@ export const DashboardView: React.FC<{
             <button
               type="button"
               onClick={() => navigate({ section: 'timeline' })}
-              className="text-xs font-medium cursor-pointer"
+              className="text-xs font-medium cursor-pointer px-2 py-1 min-h-[44px] inline-flex items-center"
               style={{ color: 'var(--gd-gold-strong)' }}
             >
               Timeline →
@@ -269,7 +437,7 @@ export const DashboardView: React.FC<{
           >
             {data.timeline.length === 0 ? (
               <p className="text-xs py-4 text-center" style={{ color: '#DECBB8' }}>
-                No activity yet.
+                No activity yet. Start by adding a product, note, or link.
               </p>
             ) : (
               <div>
@@ -278,27 +446,31 @@ export const DashboardView: React.FC<{
                   return (
                     <div
                       key={ev.id}
-                      className={`py-2.5 first:pt-0 last:pb-0 text-xs space-y-0.5 ${
-                        idx > 0 ? 'border-t' : ''
-                      }`}
+                      className={idx > 0 ? 'border-t pt-1 mt-1' : ''}
                       style={{ borderColor: 'rgba(255, 255, 255, 0.14)' }}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold" style={{ color: '#E8C36A' }}>
-                          {ev.action}
-                        </span>
-                        <span className="text-[11px]" style={{ color: '#DECBB8' }}>
-                          {formatRelativeTime(ev.timestamp)}
-                        </span>
-                      </div>
-                      <div className="font-medium truncate" style={{ color: '#FDFBF7' }}>
-                        {ev.title}
-                      </div>
-                      {prod && (
-                        <div className="text-[11px]" style={{ color: '#DECBB8' }}>
-                          {prod.name}
+                      <button
+                        type="button"
+                        onClick={() => handleActivityClick(ev)}
+                        className="w-full text-left py-2 px-2 -mx-2 rounded-lg text-xs space-y-0.5 hover:bg-white/10 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold" style={{ color: '#E8C36A' }}>
+                            {ev.action}
+                          </span>
+                          <span className="text-[11px]" style={{ color: '#DECBB8' }}>
+                            {formatRelativeTime(ev.timestamp)}
+                          </span>
                         </div>
-                      )}
+                        <div className="font-medium truncate" style={{ color: '#FDFBF7' }}>
+                          {ev.title}
+                        </div>
+                        {prod && (
+                          <div className="text-[11px]" style={{ color: '#DECBB8' }}>
+                            {prod.name}
+                          </div>
+                        )}
+                      </button>
                     </div>
                   );
                 })}
@@ -308,11 +480,15 @@ export const DashboardView: React.FC<{
         </div>
       </div>
 
-      <ProductFormModal
-        open={newProductOpen}
-        onClose={() => setNewProductOpen(false)}
-        onCreated={(p) => openProduct(p.id, 'categories')}
-      />
+      {newProductOpen && (
+        <div role="dialog" aria-modal="true" aria-label="Add New Product Workspace">
+          <ProductFormModal
+            open={newProductOpen}
+            onClose={() => setNewProductOpen(false)}
+            onCreated={(p) => openProduct(p.id, 'categories')}
+          />
+        </div>
+      )}
     </div>
   );
 };

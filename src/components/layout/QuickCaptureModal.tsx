@@ -1,9 +1,27 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckSquare, FileText, Image as ImageIcon, Link2, StickyNote, Upload, X } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { EntryType } from '../../types/workspace';
 
 export type QuickCaptureTab = 'note' | 'link' | 'image' | 'doc' | 'task';
+
+function validateOptionalWebUrl(raw: string): { valid: boolean; normalized: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { valid: true, normalized: '' };
+  if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
+    return { valid: false, normalized: '' };
+  }
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.hostname) {
+      return { valid: false, normalized: '' };
+    }
+    return { valid: true, normalized: candidate };
+  } catch {
+    return { valid: false, normalized: '' };
+  }
+}
 
 export const QuickCaptureModal: React.FC<{
   open: boolean;
@@ -12,7 +30,7 @@ export const QuickCaptureModal: React.FC<{
   defaultCategoryId?: string;
   onClose: () => void;
 }> = ({ open, initialTab = 'note', defaultProductId, defaultCategoryId, onClose }) => {
-  const { data, addEntry, addResource, uploadAsset, addTask, notify } = useWorkspace();
+  const { data, route, addEntry, addResource, uploadAsset, addTask, notify } = useWorkspace();
 
   const [tab, setTab] = useState<QuickCaptureTab>(initialTab);
   const [productId, setProductId] = useState<string>(defaultProductId || '');
@@ -29,6 +47,7 @@ export const QuickCaptureModal: React.FC<{
   const [linkUrl, setLinkUrl] = useState('');
   const [linkTitle, setLinkTitle] = useState('');
   const [linkTakeaway, setLinkTakeaway] = useState('');
+  const [urlError, setUrlError] = useState('');
 
   // File fields
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -40,27 +59,123 @@ export const QuickCaptureModal: React.FC<{
   const [taskDesc, setTaskDesc] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (open) {
-      setTab(initialTab);
-      setProductId(defaultProductId || data.products.find((p) => !p.archived)?.id || '');
-      setCategoryId(defaultCategoryId || '');
-    }
-  }, [open, initialTab, defaultProductId, defaultCategoryId, data.products]);
+  const prevOpenRef = useRef(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Support Ctrl+V image paste inside modal when on image tab!
+  const resetForms = useCallback(() => {
+    setNoteTitle('');
+    setNoteType('note');
+    setNoteContent('');
+    setRationale('');
+    setTagsRaw('');
+    setLinkUrl('');
+    setLinkTitle('');
+    setLinkTakeaway('');
+    setUrlError('');
+    setSelectedFile(null);
+    setFileTitle('');
+    setFileCaption('');
+    setTaskTitle('');
+    setTaskDesc('');
+    setSaving(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  }, []);
+
+  const handleClose = useCallback(() => {
+    resetForms();
+    onClose();
+  }, [onClose, resetForms]);
+
+  // Initialize tab/product/category ONLY when open transitions false -> true
+  useEffect(() => {
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = open;
+    if (open && !wasOpen) {
+      setTab(initialTab);
+      const activeRouteProdId =
+        route.section === 'product-workspace' &&
+        route.productId &&
+        data.products.some((p) => p.id === route.productId)
+          ? route.productId
+          : undefined;
+      const resolvedProdId =
+        defaultProductId ||
+        activeRouteProdId ||
+        data.products.find((p) => !p.archived)?.id ||
+        '';
+      setProductId(resolvedProdId);
+
+      const rawCatId =
+        defaultCategoryId ??
+        (!defaultProductId && route.section === 'product-workspace' ? route.categoryId : undefined);
+      const validCatId =
+        rawCatId &&
+        data.categories.some((c) => c.id === rawCatId && c.productId === resolvedProdId)
+          ? rawCatId
+          : '';
+      setCategoryId(validCatId);
+    } else if (!open && wasOpen) {
+      resetForms();
+    }
+  }, [
+    open,
+    initialTab,
+    defaultProductId,
+    defaultCategoryId,
+    route.section,
+    route.productId,
+    route.categoryId,
+    data.products,
+    data.categories,
+    resetForms,
+  ]);
+
+  // Escape key closes modal cleanly
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        const dialogs = document.querySelectorAll('[role="dialog"]');
+        if (
+          dialogs.length > 0 &&
+          dialogRef.current &&
+          dialogs[dialogs.length - 1] !== dialogRef.current
+        ) {
+          return;
+        }
+        e.preventDefault();
+        handleClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [handleClose, open]);
+
+  // Support Ctrl+V image paste inside modal without colliding with underlying views/modals
   useEffect(() => {
     if (!open) return;
     const onPaste = (e: ClipboardEvent) => {
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      if (
+        dialogs.length > 0 &&
+        dialogRef.current &&
+        dialogs[dialogs.length - 1] !== dialogRef.current
+      ) {
+        return;
+      }
       const items = e.clipboardData?.items;
       if (!items) return;
       for (const item of items) {
         if (item.type.startsWith('image/')) {
           const f = item.getAsFile();
           if (f) {
+            e.preventDefault();
             setSelectedFile(f);
             setTab('image');
-            if (!fileTitle) setFileTitle(`Pasted screenshot ${new Date().toLocaleTimeString()}`);
+            setFileTitle((prev) => prev || `Pasted screenshot ${new Date().toLocaleTimeString()}`);
             notify('Image pasted from clipboard!', 'info');
             break;
           }
@@ -69,7 +184,7 @@ export const QuickCaptureModal: React.FC<{
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [open, fileTitle, notify]);
+  }, [notify, open]);
 
   if (!open) return null;
 
@@ -80,27 +195,33 @@ export const QuickCaptureModal: React.FC<{
       .map((s) => s.trim())
       .filter(Boolean);
 
-  const resetForms = () => {
-    setNoteTitle('');
-    setNoteContent('');
-    setRationale('');
-    setTagsRaw('');
-    setLinkUrl('');
-    setLinkTitle('');
-    setLinkTakeaway('');
-    setSelectedFile(null);
-    setFileTitle('');
-    setFileCaption('');
-    setTaskTitle('');
-    setTaskDesc('');
-  };
+  const canSubmit =
+    tab === 'note'
+      ? Boolean(noteTitle.trim() || noteContent.trim())
+      : tab === 'link'
+        ? Boolean(linkTitle.trim() || linkUrl.trim())
+        : tab === 'image' || tab === 'doc'
+          ? Boolean(selectedFile)
+          : Boolean(taskTitle.trim());
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canSubmit) return;
+
+    let validatedLinkUrl = '';
+    if (tab === 'link') {
+      const { valid, normalized } = validateOptionalWebUrl(linkUrl);
+      if (!valid) {
+        setUrlError('Please enter a valid http:// or https:// website URL, or leave it blank.');
+        notify('Please enter a valid http:// or https:// website URL.', 'error');
+        return;
+      }
+      validatedLinkUrl = normalized;
+    }
+
     setSaving(true);
     try {
       if (tab === 'note') {
-        if (!noteTitle.trim() && !noteContent.trim()) return;
         addEntry({
           productId: productId || undefined,
           categoryId: categoryId || undefined,
@@ -115,11 +236,10 @@ export const QuickCaptureModal: React.FC<{
         });
         notify('Research note saved.', 'success');
       } else if (tab === 'link') {
-        if (!linkUrl.trim()) return;
         addResource({
-          url: linkUrl,
-          title: linkTitle,
-          takeaway: linkTakeaway,
+          url: validatedLinkUrl,
+          title: linkTitle.trim(),
+          takeaway: linkTakeaway.trim(),
           productId: productId || undefined,
           categoryId: categoryId || undefined,
           tags: parseTags(),
@@ -128,15 +248,14 @@ export const QuickCaptureModal: React.FC<{
       } else if (tab === 'image' || tab === 'doc') {
         if (!selectedFile) return;
         await uploadAsset(selectedFile, {
-          title: fileTitle,
-          caption: fileCaption,
+          title: fileTitle.trim(),
+          caption: fileCaption.trim(),
           productId: productId || undefined,
           categoryId: categoryId || undefined,
           tags: parseTags(),
         });
         notify(tab === 'image' ? 'Image uploaded.' : 'Document saved.', 'success');
       } else if (tab === 'task') {
-        if (!taskTitle.trim()) return;
         addTask({
           title: taskTitle.trim(),
           description: taskDesc.trim(),
@@ -148,6 +267,12 @@ export const QuickCaptureModal: React.FC<{
       }
       resetForms();
       onClose();
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not save quick capture. Please try again.';
+      notify(msg, 'error');
     } finally {
       setSaving(false);
     }
@@ -162,17 +287,33 @@ export const QuickCaptureModal: React.FC<{
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-[1px]">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-[1px]"
+      onClick={handleClose}
+    >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="quick-capture-title"
         className="w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
         style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+        onClick={(e) => e.stopPropagation()}
       >
         <div
-          className="px-5 py-3.5 border-b flex items-center justify-between"
+          className="px-5 py-3 border-b flex items-center justify-between"
           style={{ borderColor: 'var(--gd-border)' }}
         >
-          <h3 className="text-sm sm:text-base font-semibold">Quick Capture</h3>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg cursor-pointer" style={{ color: 'var(--gd-muted)' }}>
+          <h3 id="quick-capture-title" className="text-sm sm:text-base font-semibold">
+            Quick Capture
+          </h3>
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Close Quick Capture"
+            className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg cursor-pointer hover:opacity-80"
+            style={{ color: 'var(--gd-muted)' }}
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -220,7 +361,7 @@ export const QuickCaptureModal: React.FC<{
               >
                 <option value="">General / Unassigned</option>
                 {data.products
-                  .filter((p) => !p.archived)
+                  .filter((p) => !p.archived || p.id === productId)
                   .map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -311,22 +452,10 @@ export const QuickCaptureModal: React.FC<{
           {tab === 'link' && (
             <>
               <label className="space-y-1 block">
-                <span style={{ color: 'var(--gd-muted)' }}>Website URL *</span>
+                <span style={{ color: 'var(--gd-muted)' }}>Website Name * (if no URL)</span>
                 <input
                   type="text"
-                  required
-                  placeholder="https://coirboard.gov.in or example.com"
-                  value={linkUrl}
-                  onChange={(e) => setLinkUrl(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                  style={{ borderColor: 'var(--gd-border)' }}
-                />
-              </label>
-              <label className="space-y-1 block">
-                <span style={{ color: 'var(--gd-muted)' }}>Link Title (optional)</span>
-                <input
-                  type="text"
-                  placeholder="Auto-fills from domain if left blank"
+                  placeholder="e.g. Coir Board of India, Alibaba"
                   value={linkTitle}
                   onChange={(e) => setLinkTitle(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border bg-transparent"
@@ -334,10 +463,29 @@ export const QuickCaptureModal: React.FC<{
                 />
               </label>
               <label className="space-y-1 block">
-                <span style={{ color: 'var(--gd-muted)' }}>Why I saved this / Key takeaway (optional)</span>
+                <span style={{ color: 'var(--gd-muted)' }}>Website URL (optional)</span>
+                <input
+                  type="text"
+                  placeholder="https://coirboard.gov.in or example.com (optional)"
+                  value={linkUrl}
+                  onChange={(e) => {
+                    setLinkUrl(e.target.value);
+                    if (urlError) setUrlError('');
+                  }}
+                  className="w-full px-3 py-2 rounded-xl border bg-transparent"
+                  style={{ borderColor: urlError ? '#B91C1C' : 'var(--gd-border)' }}
+                />
+                {urlError && (
+                  <span className="text-[11px] block" style={{ color: 'var(--gd-danger)' }}>
+                    {urlError}
+                  </span>
+                )}
+              </label>
+              <label className="space-y-1 block">
+                <span style={{ color: 'var(--gd-muted)' }}>Context (optional)</span>
                 <textarea
                   rows={3}
-                  placeholder="Remember what you learned from this page..."
+                  placeholder="Context — what did you research or see on this website?"
                   value={linkTakeaway}
                   onChange={(e) => setLinkTakeaway(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border bg-transparent"
@@ -362,6 +510,7 @@ export const QuickCaptureModal: React.FC<{
                       : 'Tap to choose PDF, Excel, CSV, Word, or Text document'}
                 </span>
                 <input
+                  ref={fileInputRef}
                   type="file"
                   accept={tab === 'image' ? 'image/*' : '.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md,image/*'}
                   className="hidden"
@@ -369,8 +518,9 @@ export const QuickCaptureModal: React.FC<{
                     const f = e.target.files?.[0];
                     if (f) {
                       setSelectedFile(f);
-                      if (!fileTitle) setFileTitle(f.name.replace(/\.[^.]+$/, ''));
+                      setFileTitle((prev) => prev || f.name.replace(/\.[^.]+$/, ''));
                     }
+                    e.target.value = '';
                   }}
                 />
               </label>
@@ -444,16 +594,16 @@ export const QuickCaptureModal: React.FC<{
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl border cursor-pointer"
+              onClick={handleClose}
+              className="px-4 py-2 min-h-[44px] rounded-xl border cursor-pointer"
               style={{ borderColor: 'var(--gd-border)' }}
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={saving || ((tab === 'image' || tab === 'doc') && !selectedFile)}
-              className="px-4 py-2 rounded-xl font-semibold cursor-pointer disabled:opacity-50"
+              disabled={saving || !canSubmit}
+              className="px-4 py-2 min-h-[44px] rounded-xl font-semibold cursor-pointer disabled:opacity-50"
               style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
             >
               {saving ? 'Saving...' : 'Save'}

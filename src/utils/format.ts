@@ -30,21 +30,42 @@ export function formatDateTime(iso?: string): string {
   });
 }
 
-export function extractDomain(rawUrl: string): string {
+export function sanitizeExternalUrl(url?: string): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed || /[\u0000-\u001F\u007F]/.test(trimmed)) return '';
+  if (!/^https?:\/\//i.test(trimmed)) return '';
   try {
-    const withProtocol = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
-    const u = new URL(withProtocol);
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    if (!parsed.hostname) return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
+export function extractDomain(rawUrl: string): string {
+  const safe = normalizeUrl(rawUrl);
+  if (!safe) return '';
+  try {
+    const u = new URL(safe);
     return u.hostname.replace(/^www\./, '');
   } catch {
-    return rawUrl;
+    return '';
   }
 }
 
 export function normalizeUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
   if (!trimmed) return '';
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
+  if (/[\u0000-\u001F\u007F]/.test(trimmed) || trimmed.startsWith('//')) return '';
+  // Reject non-http(s) explicit schemes (e.g. javascript:, data:, vbscript:, file:)
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
+    return '';
+  }
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  return sanitizeExternalUrl(candidate) ? candidate : '';
 }
 
 export function formatBytes(bytes: number): string {

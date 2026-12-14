@@ -192,6 +192,7 @@ export interface MediaAsset {
   categoryId?: string;
   tags: string[];
   githubPath?: string;
+  githubRepoKey?: string;
   createdAt: string;
   updatedAt: string;
 }
