@@ -321,9 +321,11 @@ export const CategoriesSection: React.FC<{
           </form>
         )}
 
-        {/* Category Tabs: First Notes, Then Visual Canvas — Wrap cleanly without swipe */}
+        {/* Category Tabs: Sliding gold anchor-positioned underline + ARIA tab semantics */}
         <div
-          className="flex flex-wrap items-center gap-1 border-b pb-2"
+          role="tablist"
+          aria-label="Category sections"
+          className="gd-tabs flex flex-wrap items-center gap-1 border-b pb-2"
           style={{ borderColor: 'var(--gd-border)' }}
         >
           {tabs.map((t) => {
@@ -332,6 +334,8 @@ export const CategoriesSection: React.FC<{
               <button
                 key={t.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 data-tour={
                   t.id === 'notes'
                     ? 'cat-tab-notes'
@@ -340,10 +344,12 @@ export const CategoriesSection: React.FC<{
                       : undefined
                 }
                 onClick={() => setCatTab(t.id)}
-                className="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  active ? 'gd-tab-active' : ''
+                }`}
                 style={{
-                  backgroundColor: active ? '#C89B3C' : 'transparent',
-                  color: active ? '#0F1D36' : 'var(--gd-muted)',
+                  backgroundColor: active ? 'var(--gd-gold-soft)' : 'transparent',
+                  color: active ? 'var(--gd-gold-strong)' : 'var(--gd-muted)',
                   fontWeight: active ? 600 : 500,
                 }}
               >
@@ -848,7 +854,7 @@ export const CategoriesSection: React.FC<{
 
       {SUGGESTED_CATEGORIES.some((s) => !categories.some((c) => c.name.toLowerCase() === s.toLowerCase())) && (
         <div
-          className="rounded-xl p-2.5 border flex flex-wrap items-center gap-1.5 text-xs"
+          className="gd-pill-row rounded-xl p-2.5 border items-center text-xs"
           style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
         >
           <span style={{ color: 'var(--gd-muted)' }}>Suggestions:</span>
@@ -879,7 +885,7 @@ export const CategoriesSection: React.FC<{
           <div className="text-sm font-semibold">No categories yet</div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="gd-subgrid-grid">
           {categories.map((cat, idx) => {
             const entryCount = data.entries.filter((e) => e.categoryId === cat.id).length;
             const nodeCount = data.canvasNodes.filter((n) => n.categoryId === cat.id).length;
@@ -898,26 +904,27 @@ export const CategoriesSection: React.FC<{
                     onSelectCategory(cat.id);
                   }
                 }}
-                className="rounded-2xl p-4 border cursor-pointer transition-all hover:shadow-md flex flex-col justify-between gap-3 focus-visible:outline-2 focus-visible:outline-[#C89B3C]"
+                className="gd-card gd-subgrid-card rounded-2xl p-4 border cursor-pointer"
                 style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
               >
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
-                      style={{ backgroundColor: badge.bg, color: badge.color }}
-                    >
-                      {cat.completionState === 'completed' ? (
-                        <CheckCircle2 className="w-3 h-3" />
-                      ) : (
-                        <Circle className="w-3 h-3" />
-                      )}
-                      {badge.label}
-                    </span>
-                    <span className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
-                      {formatRelativeTime(cat.updatedAt)}
-                    </span>
-                  </div>
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <span
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
+                    style={{ backgroundColor: badge.bg, color: badge.color }}
+                  >
+                    {cat.completionState === 'completed' ? (
+                      <CheckCircle2 className="w-3 h-3" />
+                    ) : (
+                      <Circle className="w-3 h-3" />
+                    )}
+                    {badge.label}
+                  </span>
+                  <span className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
+                    {formatRelativeTime(cat.updatedAt)}
+                  </span>
+                </div>
+
+                <div className="space-y-1 min-w-0">
                   <h3 className="text-base font-semibold break-words">{cat.name}</h3>
                   {cat.description && (
                     <p className="text-xs line-clamp-2 break-words" style={{ color: 'var(--gd-muted)' }}>

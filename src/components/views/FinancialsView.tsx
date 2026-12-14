@@ -22,10 +22,15 @@ export const FinancialsView: React.FC = () => {
             style={{ borderColor: 'var(--gd-border)' }}
           >
             <Calculator className="w-4 h-4" style={{ color: 'var(--gd-gold-strong)' }} />
-            <span>Saved Scenarios Comparison</span>
+            <span id="fin-scenarios-caption">Saved Scenarios Comparison</span>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-labelledby="fin-scenarios-caption"
+            className="gd-table-wrapper gd-scroll-contain"
+          >
+            <table className="gd-data-table w-full text-xs text-left">
               <thead>
                 <tr
                   className="border-b"
@@ -35,13 +40,13 @@ export const FinancialsView: React.FC = () => {
                     color: 'var(--gd-muted)',
                   }}
                 >
-                  <th className="px-4 py-2.5">Scenario</th>
-                  <th className="px-4 py-2.5">Product</th>
-                  <th className="px-4 py-2.5">Incoterm</th>
-                  <th className="px-4 py-2.5">Cost / Unit</th>
-                  <th className="px-4 py-2.5">Sell Price</th>
-                  <th className="px-4 py-2.5">Shipment Profit</th>
-                  <th className="px-4 py-2.5">Margin</th>
+                  <th scope="col" className="px-4 py-2.5">Scenario</th>
+                  <th scope="col" className="px-4 py-2.5">Product</th>
+                  <th scope="col" className="px-4 py-2.5">Incoterm</th>
+                  <th scope="col" className="px-4 py-2.5">Cost / Unit</th>
+                  <th scope="col" className="px-4 py-2.5">Sell Price</th>
+                  <th scope="col" className="px-4 py-2.5">Shipment Profit</th>
+                  <th scope="col" className="px-4 py-2.5">Margin</th>
                 </tr>
               </thead>
               <tbody>
@@ -78,7 +83,9 @@ export const FinancialsView: React.FC = () => {
                       }`}
                       style={{ borderColor: 'var(--gd-border)' }}
                     >
-                      <td className="px-4 py-3 font-semibold">{sc.name}</td>
+                      <th scope="row" className="px-4 py-3 font-semibold text-left">
+                        {sc.name}
+                      </th>
                       <td className="px-4 py-3">
                         {prod ? (
                           <button

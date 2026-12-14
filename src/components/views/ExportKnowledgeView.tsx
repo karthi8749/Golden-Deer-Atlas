@@ -122,7 +122,7 @@ export const ExportKnowledgeView: React.FC = () => {
 
       {/* Optional Topic Ideas (Never auto-created!) */}
       <div
-        className="rounded-xl p-3 border flex flex-wrap items-center gap-1.5 text-xs"
+        className="gd-pill-row rounded-xl p-3 border items-center text-xs"
         style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
       >
         <span style={{ color: 'var(--gd-muted)' }}>Optional topic ideas (click to draft):</span>
@@ -329,7 +329,7 @@ export const ExportKnowledgeView: React.FC = () => {
                   placeholder="Detailed steps, checklist, or notes..."
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border bg-transparent"
+                  className="gd-auto-grow w-full px-3 py-2 rounded-xl border bg-transparent min-h-[120px] max-h-[50dvh]"
                   style={{ borderColor: 'var(--gd-border)' }}
                 />
               </label>

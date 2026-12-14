@@ -180,7 +180,10 @@ export const AppShell: React.FC<{
           </div>
 
           {/* All 11 Nav Links — Balanced to fill sidebar cleanly */}
-          <nav className="flex-1 overflow-y-auto gd-scroll-contain px-3 py-3 space-y-1">
+          <nav
+            className="flex-1 gd-scroll-contain gd-scroll-hints px-3 py-3 space-y-1"
+            style={{ ['--gd-scroll-shadow' as string]: 'rgb(0 0 0 / 0.42)' }}
+          >
             {NAV_ITEMS.map((item, idx) => {
               const Icon = item.icon;
               const active = activeNavId === item.id;

@@ -429,7 +429,7 @@ export const QuickCaptureModal: React.FC<{
                   placeholder="Write your notes in English, Tamil, or Tanglish..."
                   value={noteContent}
                   onChange={(e) => setNoteContent(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border bg-transparent resize-y"
+                  className="gd-auto-grow w-full px-3 py-2 rounded-xl border bg-transparent max-h-[45dvh]"
                   style={{ borderColor: 'var(--gd-border)' }}
                 />
               </label>

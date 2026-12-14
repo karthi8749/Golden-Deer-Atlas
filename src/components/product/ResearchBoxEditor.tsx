@@ -484,7 +484,7 @@ export const ResearchBoxEditor: React.FC<{
   const previewIsPdf = previewMime === 'application/pdf' || /\.pdf$/i.test(previewFilename);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/55 backdrop-blur-[1px]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/55 backdrop-blur-[1px] gd-dialog-backdrop">
       <form
         role="dialog"
         aria-modal="true"
@@ -508,7 +508,7 @@ export const ResearchBoxEditor: React.FC<{
           setDragOver(false);
           stageFiles(e.dataTransfer.files);
         }}
-        className="w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh]"
+        className="gd-dialog-panel w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh]"
         style={{
           backgroundColor: 'var(--gd-card)',
           borderColor: dragOver ? '#C89B3C' : 'var(--gd-border)',
@@ -615,7 +615,7 @@ export const ResearchBoxEditor: React.FC<{
                 placeholder="Context — what did you see or find on this website?"
                 value={newLinkContext}
                 onChange={(e) => setNewLinkContext(e.target.value)}
-                className="flex-1 px-3 py-1.5 rounded-xl border bg-transparent resize-none min-w-0"
+                className="gd-auto-grow flex-1 px-3 py-1.5 rounded-xl border bg-transparent min-w-0 max-h-40"
                 style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
               />
               <div className="flex sm:flex-col justify-end gap-1.5 shrink-0">
@@ -642,7 +642,7 @@ export const ResearchBoxEditor: React.FC<{
         )}
 
         {/* Pure Spacious Note Sheet */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <div className="flex-1 gd-scroll-contain gd-scroll-hints p-4 sm:p-5 space-y-4">
           <input
             type="text"
             autoFocus={!editingEntry}
@@ -658,7 +658,7 @@ export const ResearchBoxEditor: React.FC<{
             placeholder="Write anything on your mind (English / Tamil / Tanglish)...&#10;Tip: You can also paste screenshots (Ctrl+V) or drop PDFs & files here."
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            className="w-full text-sm bg-transparent outline-none resize-y leading-relaxed min-h-[180px]"
+            className="gd-auto-grow w-full text-sm bg-transparent outline-none leading-relaxed min-h-[180px] max-h-[55dvh]"
           />
 
           {/* Directly Attached & Staged Web Links */}
