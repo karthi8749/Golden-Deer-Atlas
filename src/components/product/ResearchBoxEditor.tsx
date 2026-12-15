@@ -1,15 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Bold,
+  CheckSquare,
   ChevronDown,
   ChevronUp,
   Download,
   ExternalLink,
   FileText,
   Globe,
+  Heading2,
+  Italic,
   Link2,
+  List,
+  ListOrdered,
   Paperclip,
   Plus,
+  Quote,
   Trash2,
+  Underline,
   X,
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -81,8 +89,9 @@ export const ResearchBoxEditor: React.FC<{
   productId?: string;
   categoryId?: string;
   editingEntry?: ResearchEntry | null;
+  inline?: boolean;
   onClose: () => void;
-}> = ({ open, productId, categoryId, editingEntry, onClose }) => {
+}> = ({ open, productId, categoryId, editingEntry, inline = false, onClose }) => {
   const { data, addEntry, updateEntry, addResource, uploadAsset, getAssetBlobUrl, notify } =
     useWorkspace();
 
@@ -117,8 +126,144 @@ export const ResearchBoxEditor: React.FC<{
   const [previewLoading, setPreviewLoading] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const pendingFilesRef = useRef<PendingFileAttachment[]>(pendingFiles);
   pendingFilesRef.current = pendingFiles;
+
+  const focusSelection = (start: number, end: number) => {
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(start, end);
+    });
+  };
+
+  const wrapSelection = (prefix: string, suffix: string, placeholder: string) => {
+    const el = textareaRef.current;
+    if (!el) {
+      setContent((prev) => (prev ? `${prev} ${prefix}${placeholder}${suffix}` : `${prefix}${placeholder}${suffix}`));
+      return;
+    }
+    const start = el.selectionStart ?? content.length;
+    const end = el.selectionEnd ?? content.length;
+    const selected = content.slice(start, end);
+    if (selected.length > 0) {
+      const next = content.slice(0, start) + prefix + selected + suffix + content.slice(end);
+      setContent(next);
+      focusSelection(start + prefix.length, end + prefix.length);
+    } else {
+      const next = content.slice(0, start) + prefix + placeholder + suffix + content.slice(end);
+      setContent(next);
+      focusSelection(start + prefix.length, start + prefix.length + placeholder.length);
+    }
+  };
+
+  const toggleLinePrefix = (prefix: string, numbered = false) => {
+    const el = textareaRef.current;
+    if (!el) {
+      setContent((prev) => (prev ? `${prev}\n${numbered ? '1. ' : prefix}` : numbered ? '1. ' : prefix));
+      return;
+    }
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+    const lineStart = content.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+    const nextNewline = content.indexOf('\n', end);
+    const lineEnd = nextNewline === -1 ? content.length : nextNewline;
+
+    const block = content.slice(lineStart, lineEnd);
+    const lines = block.split('\n');
+    const allHavePrefix = lines.every((line) =>
+      numbered ? /^\s*\d+\.\s+/.test(line) : line.startsWith(prefix),
+    );
+
+    const updatedLines = lines.map((line, idx) => {
+      if (allHavePrefix) {
+        return numbered ? line.replace(/^\s*\d+\.\s+/, '') : line.slice(prefix.length);
+      }
+      const cleaned = line.replace(/^\s*(?:#{1,3}\s+|[-*]\s+\[[ xX]\]\s+|[-*•]\s+|\d+\.\s+|>\s+)/, '');
+      return `${numbered ? `${idx + 1}. ` : prefix}${cleaned}`;
+    });
+
+    const replacement = updatedLines.join('\n');
+    const next = content.slice(0, lineStart) + replacement + content.slice(lineEnd);
+    setContent(next);
+    focusSelection(lineStart, lineStart + replacement.length);
+  };
+
+  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.ctrlKey || e.metaKey) {
+      const key = e.key.toLowerCase();
+      if (key === 'b') {
+        e.preventDefault();
+        wrapSelection('**', '**', 'bold');
+        return;
+      }
+      if (key === 'i') {
+        e.preventDefault();
+        wrapSelection('*', '*', 'italic');
+        return;
+      }
+      if (key === 'u') {
+        e.preventDefault();
+        wrapSelection('__', '__', 'underlined');
+        return;
+      }
+    }
+
+    if (e.key === 'Enter' && !e.shiftKey) {
+      const el = e.currentTarget;
+      const start = el.selectionStart ?? 0;
+      const end = el.selectionEnd ?? 0;
+      if (start !== end) return;
+
+      const lineStart = content.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+      const currentLine = content.slice(lineStart, start);
+
+      const checkMatch = currentLine.match(/^(\s*[-*]\s+\[[ xX]\]\s+)(.*)$/);
+      const bulletMatch = currentLine.match(/^(\s*[-*•]\s+)(.*)$/);
+      const numMatch = currentLine.match(/^(\s*)(\d+)\.\s+(.*)$/);
+
+      if (checkMatch) {
+        e.preventDefault();
+        if (!checkMatch[2].trim()) {
+          const next = content.slice(0, lineStart) + content.slice(start);
+          setContent(next);
+          focusSelection(lineStart, lineStart);
+        } else {
+          const insert = `\n- [ ] `;
+          const next = content.slice(0, start) + insert + content.slice(start);
+          setContent(next);
+          focusSelection(start + insert.length, start + insert.length);
+        }
+      } else if (bulletMatch) {
+        e.preventDefault();
+        if (!bulletMatch[2].trim()) {
+          const next = content.slice(0, lineStart) + content.slice(start);
+          setContent(next);
+          focusSelection(lineStart, lineStart);
+        } else {
+          const insert = `\n${bulletMatch[1]}`;
+          const next = content.slice(0, start) + insert + content.slice(start);
+          setContent(next);
+          focusSelection(start + insert.length, start + insert.length);
+        }
+      } else if (numMatch) {
+        e.preventDefault();
+        if (!numMatch[3].trim()) {
+          const next = content.slice(0, lineStart) + content.slice(start);
+          setContent(next);
+          focusSelection(lineStart, lineStart);
+        } else {
+          const nextNum = Number(numMatch[2]) + 1;
+          const insert = `\n${numMatch[1]}${nextNum}. `;
+          const next = content.slice(0, start) + insert + content.slice(start);
+          setContent(next);
+          focusSelection(start + insert.length, start + insert.length);
+        }
+      }
+    }
+  };
 
   const revokeAllPendingUrls = (items: PendingFileAttachment[]) => {
     for (const item of items) {
@@ -484,11 +629,21 @@ export const ResearchBoxEditor: React.FC<{
   const previewIsPdf = previewMime === 'application/pdf' || /\.pdf$/i.test(previewFilename);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/55 backdrop-blur-[1px] gd-dialog-backdrop">
+    <div
+      className={
+        inline
+          ? 'w-full'
+          : 'fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/55 backdrop-blur-[1px] gd-dialog-backdrop'
+      }
+    >
       <form
-        role="dialog"
-        aria-modal="true"
-        aria-label={editingEntry ? 'Edit Research Note' : 'New Research Note'}
+        {...(inline
+          ? {}
+          : {
+              role: 'dialog',
+              'aria-modal': true,
+              'aria-label': editingEntry ? 'Edit Research Note' : 'New Research Note',
+            })}
         onSubmit={handleSubmit}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
@@ -508,10 +663,14 @@ export const ResearchBoxEditor: React.FC<{
           setDragOver(false);
           stageFiles(e.dataTransfer.files);
         }}
-        className="gd-dialog-panel w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh]"
+        className={
+          inline
+            ? 'w-full rounded-2xl border shadow-lg overflow-hidden flex flex-col'
+            : 'gd-dialog-panel w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh]'
+        }
         style={{
           backgroundColor: 'var(--gd-card)',
-          borderColor: dragOver ? '#C89B3C' : 'var(--gd-border)',
+          borderColor: dragOver ? '#C89B3C' : inline ? 'rgba(200,155,60,0.45)' : 'var(--gd-border)',
         }}
       >
         {/* Minimal Samsung-Notes Style Top Bar */}
@@ -642,7 +801,13 @@ export const ResearchBoxEditor: React.FC<{
         )}
 
         {/* Pure Spacious Note Sheet */}
-        <div className="flex-1 gd-scroll-contain gd-scroll-hints p-4 sm:p-5 space-y-4">
+        <div
+          className={
+            inline
+              ? 'p-4 sm:p-5 space-y-3.5'
+              : 'flex-1 gd-scroll-contain gd-scroll-hints p-4 sm:p-5 space-y-4'
+          }
+        >
           <input
             type="text"
             autoFocus={!editingEntry}
@@ -653,12 +818,100 @@ export const ResearchBoxEditor: React.FC<{
             style={{ borderColor: 'var(--gd-border)' }}
           />
 
+          {/* Rich-Text Formatting Toolbar */}
+          <div
+            className="flex flex-wrap items-center gap-1 px-2 py-1.5 rounded-xl border"
+            style={{ backgroundColor: 'var(--gd-surface)', borderColor: 'var(--gd-border)' }}
+            role="toolbar"
+            aria-label="Text formatting"
+          >
+            <button
+              type="button"
+              onClick={() => wrapSelection('**', '**', 'bold')}
+              title="Bold (Ctrl+B)"
+              aria-label="Bold"
+              className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <Bold className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => wrapSelection('*', '*', 'italic')}
+              title="Italic / Slant (Ctrl+I)"
+              aria-label="Italic"
+              className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <Italic className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => wrapSelection('__', '__', 'underlined')}
+              title="Underline (Ctrl+U)"
+              aria-label="Underline"
+              className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <Underline className="w-3.5 h-3.5" />
+            </button>
+
+            <span className="w-px h-4 mx-0.5" style={{ backgroundColor: 'var(--gd-border)' }} />
+
+            <button
+              type="button"
+              onClick={() => toggleLinePrefix('## ')}
+              title="Heading"
+              aria-label="Heading"
+              className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <Heading2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleLinePrefix('- ')}
+              title="Bullet List"
+              aria-label="Bullet List"
+              className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <List className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleLinePrefix('1. ', true)}
+              title="Numbered List"
+              aria-label="Numbered List"
+              className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <ListOrdered className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleLinePrefix('- [ ] ')}
+              title="Checklist"
+              aria-label="Checklist"
+              className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <CheckSquare className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleLinePrefix('> ')}
+              title="Quote"
+              aria-label="Quote"
+              className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <Quote className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
           <textarea
-            rows={8}
-            placeholder="Write anything on your mind (English / Tamil / Tanglish)...&#10;Tip: You can also paste screenshots (Ctrl+V) or drop PDFs & files here."
+            ref={textareaRef}
+            rows={inline ? 6 : 8}
+            placeholder="Write anything on your mind (English / Tamil / Tanglish)...&#10;Use the toolbar for Bold, Italic, Bullets & Checklists, or paste screenshots (Ctrl+V)."
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            className="gd-auto-grow w-full text-sm bg-transparent outline-none leading-relaxed min-h-[180px] max-h-[55dvh]"
+            onKeyDown={handleTextareaKeyDown}
+            className={`gd-auto-grow w-full text-sm bg-transparent outline-none leading-relaxed min-h-[150px] ${
+              inline ? '' : 'max-h-[55dvh]'
+            }`}
           />
 
           {/* Directly Attached & Staged Web Links */}

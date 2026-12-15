@@ -27,6 +27,7 @@ import {
 import { formatRelativeTime } from '../../utils/format';
 import { AssetPreview } from '../common/AssetPreview';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { FormattedNoteContent, toggleChecklistLine } from '../common/FormattedNoteContent';
 import { ResourcesView } from '../views/ResourcesView';
 import { TimelineView } from '../views/TimelineView';
 import { VisualLibraryView } from '../views/VisualLibraryView';
@@ -73,6 +74,7 @@ export const CategoriesSection: React.FC<{
     addCategory,
     updateCategory,
     deleteCategory,
+    updateEntry,
     deleteEntry,
     saveEntrySnapshot,
     getAssetBlobUrl,
@@ -379,16 +381,46 @@ export const CategoriesSection: React.FC<{
               </button>
             </div>
 
-            {catEntries.length === 0 ? (
+            {boxEditorOpen && !editingEntry && (
+              <ResearchBoxEditor
+                open
+                inline
+                productId={product.id}
+                categoryId={selectedCategory.id}
+                onClose={() => {
+                  setBoxEditorOpen(false);
+                  setEditingEntry(null);
+                }}
+              />
+            )}
+
+            {catEntries.length === 0 && !boxEditorOpen ? (
               <div
                 className="rounded-2xl p-8 border border-dashed text-center text-xs"
                 style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
               >
                 <div className="text-sm font-semibold">No notes yet</div>
               </div>
-            ) : (
+            ) : catEntries.length > 0 ? (
               <div className={`grid grid-cols-1 gap-4 ${catEntries.length > 1 ? 'lg:grid-cols-2' : ''}`}>
                 {catEntries.map((entry, idx) => {
+                  if (boxEditorOpen && editingEntry?.id === entry.id) {
+                    return (
+                      <div key={entry.id} className={catEntries.length > 1 ? 'lg:col-span-2' : ''}>
+                        <ResearchBoxEditor
+                          open
+                          inline
+                          productId={product.id}
+                          categoryId={selectedCategory.id}
+                          editingEntry={entry}
+                          onClose={() => {
+                            setBoxEditorOpen(false);
+                            setEditingEntry(null);
+                          }}
+                        />
+                      </div>
+                    );
+                  }
                   const attachedAssets = data.assets.filter((a) => entry.linkedAssetIds.includes(a.id));
                   const attachedResources = data.resources.filter((r) =>
                     entry.linkedResourceIds.includes(r.id),
@@ -462,9 +494,14 @@ export const CategoriesSection: React.FC<{
                         </div>
 
                         {entry.content && (
-                          <p className="text-xs sm:text-sm whitespace-pre-line leading-relaxed break-words">
-                            {entry.content}
-                          </p>
+                          <FormattedNoteContent
+                            content={entry.content}
+                            onToggleChecklist={(lineIdx) =>
+                              updateEntry(entry.id, {
+                                content: toggleChecklistLine(entry.content, lineIdx),
+                              })
+                            }
+                          />
                         )}
 
                         {entry.decisionRationale && (
@@ -620,7 +657,7 @@ export const CategoriesSection: React.FC<{
                   );
                 })}
               </div>
-            )}
+            ) : null}
           </div>
         )}
 
@@ -745,16 +782,6 @@ export const CategoriesSection: React.FC<{
           </div>
         )}
 
-        <ResearchBoxEditor
-          open={boxEditorOpen}
-          productId={product.id}
-          categoryId={selectedCategory.id}
-          editingEntry={editingEntry}
-          onClose={() => {
-            setBoxEditorOpen(false);
-            setEditingEntry(null);
-          }}
-        />
         <DiffCompareModal open={Boolean(diffEntry)} entry={diffEntry} onClose={() => setDiffEntry(null)} />
         <ConfirmModal
           open={Boolean(deletingEntry)}

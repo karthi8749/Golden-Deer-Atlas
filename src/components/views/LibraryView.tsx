@@ -16,6 +16,7 @@ import { MediaAsset, ResearchEntry } from '../../types/workspace';
 import { formatBytes, formatRelativeTime } from '../../utils/format';
 import { AssetPreview } from '../common/AssetPreview';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { FormattedNoteContent, toggleChecklistLine } from '../common/FormattedNoteContent';
 import { DiffCompareModal } from '../product/DiffCompareModal';
 import { ResearchBoxEditor } from '../product/ResearchBoxEditor';
 
@@ -30,7 +31,7 @@ function isUnsafeInlineMime(mimeType?: string): boolean {
 }
 
 export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProductId }) => {
-  const { data, route, openProduct, deleteEntry, getAssetBlobUrl, notify } = useWorkspace();
+  const { data, route, openProduct, updateEntry, deleteEntry, getAssetBlobUrl, notify } = useWorkspace();
   const [search, setSearch] = useState('');
   const [productFilter, setProductFilter] = useState<string>(scopedProductId || 'all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
@@ -261,7 +262,19 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
         </select>
       </div>
 
-      {list.length === 0 ? (
+      {editorOpen && !editingEntry && (
+        <ResearchBoxEditor
+          open
+          inline
+          productId={scopedProductId}
+          onClose={() => {
+            setEditorOpen(false);
+            setEditingEntry(null);
+          }}
+        />
+      )}
+
+      {list.length === 0 && !editorOpen ? (
         <div
           className="rounded-2xl p-8 border border-dashed text-center space-y-2 text-xs"
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
@@ -273,6 +286,22 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
       ) : (
         <div className="space-y-3">
           {list.map((e, idx) => {
+            if (editorOpen && editingEntry?.id === e.id) {
+              return (
+                <ResearchBoxEditor
+                  key={e.id}
+                  open
+                  inline
+                  productId={e.productId ?? scopedProductId}
+                  categoryId={e.categoryId}
+                  editingEntry={e}
+                  onClose={() => {
+                    setEditorOpen(false);
+                    setEditingEntry(null);
+                  }}
+                />
+              );
+            }
             const prod = data.products.find((p) => p.id === e.productId);
             const cat = data.categories.find((c) => c.id === e.categoryId && c.productId === e.productId);
             const checkedForPair = selectedForCompare.includes(e.id);
@@ -374,9 +403,14 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
                 </div>
 
                 {e.content && (
-                  <p className="line-clamp-3 whitespace-pre-line" style={{ color: 'var(--gd-muted)' }}>
-                    {e.content}
-                  </p>
+                  <FormattedNoteContent
+                    content={e.content}
+                    onToggleChecklist={(lineIdx) =>
+                      updateEntry(e.id, {
+                        content: toggleChecklistLine(e.content, lineIdx),
+                      })
+                    }
+                  />
                 )}
 
                 {e.decisionRationale && (
@@ -547,17 +581,6 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
           </div>
         </div>
       )}
-
-      <ResearchBoxEditor
-        open={editorOpen}
-        productId={editingEntry?.productId ?? scopedProductId}
-        categoryId={editingEntry?.categoryId}
-        editingEntry={editingEntry}
-        onClose={() => {
-          setEditorOpen(false);
-          setEditingEntry(null);
-        }}
-      />
       <DiffCompareModal open={Boolean(diffEntry)} entry={diffEntry} onClose={() => setDiffEntry(null)} />
       <DiffCompareModal
         open={pairDiffOpen && Boolean(pairEntries)}
