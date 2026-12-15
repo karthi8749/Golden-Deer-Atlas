@@ -814,7 +814,7 @@ export const ResearchBoxEditor: React.FC<{
             placeholder="Title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full text-base sm:text-lg font-semibold bg-transparent outline-none pb-2 border-b"
+            className="w-full text-base sm:text-lg font-semibold bg-transparent outline-none focus:outline-none focus-visible:outline-none pb-2 border-b"
             style={{ borderColor: 'var(--gd-border)' }}
           />
 
@@ -909,7 +909,7 @@ export const ResearchBoxEditor: React.FC<{
             value={content}
             onChange={(e) => setContent(e.target.value)}
             onKeyDown={handleTextareaKeyDown}
-            className={`gd-auto-grow w-full text-sm bg-transparent outline-none leading-relaxed min-h-[150px] ${
+            className={`gd-auto-grow w-full text-sm bg-transparent outline-none focus:outline-none focus-visible:outline-none leading-relaxed min-h-[150px] ${
               inline ? '' : 'max-h-[55dvh]'
             }`}
           />
