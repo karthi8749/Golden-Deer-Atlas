@@ -69,6 +69,44 @@ body {
   outline-offset: 2px;
 }
 
+.gd-no-focus-outline:focus,
+.gd-no-focus-outline:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.gd-rich-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--gd-muted);
+  pointer-events: none;
+}
+
+.gd-rich-editor h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 0.35rem 0 0.2rem;
+}
+
+.gd-rich-editor ul {
+  list-style-type: disc;
+  padding-left: 1.35rem;
+  margin: 0.25rem 0;
+}
+
+.gd-rich-editor ol {
+  list-style-type: decimal;
+  padding-left: 1.35rem;
+  margin: 0.25rem 0;
+}
+
+.gd-rich-editor blockquote {
+  border-left: 2px solid #C89B3C;
+  padding-left: 0.75rem;
+  color: var(--gd-muted);
+  font-style: italic;
+  margin: 0.25rem 0;
+}
+
 /* Brand-matched native text selection & form affordances */
 ::selection {
   background-color: color-mix(in srgb, var(--gd-gold) 32%, transparent);
