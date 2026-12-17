@@ -1,5 +1,5 @@
 // Network-first Service Worker with app-shell precaching, runtime cache updates, and offline navigation fallback.
-const CACHE_NAME = 'golden-deer-atlas-v2';
+const CACHE_NAME = 'golden-deer-atlas-v3';
 const PRECACHE_URLS = [
   './',
   './index.html',
