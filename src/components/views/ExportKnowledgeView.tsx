@@ -4,6 +4,8 @@ import { useWorkspace } from '../../context/WorkspaceContext';
 import { ExportKnowledgeItem } from '../../types/workspace';
 import { formatRelativeTime } from '../../utils/format';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { FormattedNoteContent, toggleChecklistLine } from '../common/FormattedNoteContent';
+import { RichTextNoteEditor } from '../common/RichTextNoteEditor';
 
 const OPTIONAL_EXPORT_TOPICS = [
   'Licenses & Registrations (IEC / RCMC)',
@@ -173,7 +175,104 @@ export const ExportKnowledgeView: React.FC = () => {
         )}
       </div>
 
-      {list.length === 0 ? (
+      {modalOpen && !editing && (
+        <div
+          className="rounded-2xl p-4 sm:p-5 border shadow-lg space-y-3"
+          style={{ backgroundColor: 'var(--gd-card)', borderColor: 'rgba(200,155,60,0.45)' }}
+        >
+          <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--gd-border)' }}>
+            <h3 className="text-sm font-semibold">Add Export Knowledge</h3>
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              aria-label="Close export knowledge editor"
+              className="p-1.5 rounded-lg cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <form onSubmit={handleSave} className="space-y-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="space-y-1 block">
+                <span style={{ color: 'var(--gd-muted)' }}>Topic</span>
+                <input
+                  type="text"
+                  placeholder="Topic (e.g. Customs, Incoterms, Licenses)"
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+                  style={{ borderColor: 'var(--gd-border)' }}
+                />
+              </label>
+              <label className="space-y-1 block">
+                <span className="font-medium">Title *</span>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  placeholder="Title *"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent text-sm"
+                  style={{ borderColor: 'var(--gd-border)' }}
+                />
+              </label>
+            </div>
+            <label className="space-y-1 block">
+              <span style={{ color: 'var(--gd-muted)' }}>Short Summary (optional)</span>
+              <input
+                type="text"
+                placeholder="Short summary (optional)"
+                value={summary}
+                onChange={(e) => setSummary(e.target.value)}
+                className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+                style={{ borderColor: 'var(--gd-border)' }}
+              />
+            </label>
+            <div className="space-y-1">
+              <span className="block" style={{ color: 'var(--gd-muted)' }}>Detailed Steps / Checklist / Notes</span>
+              <div className="rounded-xl p-3 border" style={{ borderColor: 'var(--gd-border)' }}>
+                <RichTextNoteEditor
+                  value={content}
+                  onChange={setContent}
+                  placeholder="Detailed steps, checklist, or notes..."
+                  minHeightClass="min-h-[120px]"
+                />
+              </div>
+            </div>
+            <label className="space-y-1 block">
+              <span style={{ color: 'var(--gd-muted)' }}>Tags (comma-separated)</span>
+              <input
+                type="text"
+                placeholder="Tags (comma-separated)"
+                value={tagsRaw}
+                onChange={(e) => setTagsRaw(e.target.value)}
+                className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+                style={{ borderColor: 'var(--gd-border)' }}
+              />
+            </label>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="px-4 py-2 min-h-[40px] rounded-xl border cursor-pointer"
+                style={{ borderColor: 'var(--gd-border)' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 min-h-[40px] rounded-xl font-semibold cursor-pointer"
+                style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+              >
+                Save
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {list.length === 0 && !modalOpen ? (
         <div
           className="rounded-2xl p-8 border border-dashed text-center space-y-2 text-xs"
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
@@ -184,9 +283,112 @@ export const ExportKnowledgeView: React.FC = () => {
             Document what you learn about export compliance, customs, ports, and payments in your own words.
           </p>
         </div>
-      ) : (
+      ) : list.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {list.map((k) => (
+          {list.map((k) =>
+            modalOpen && editing?.id === k.id ? (
+              <div
+                key={k.id}
+                className="md:col-span-2 rounded-2xl p-4 sm:p-5 border shadow-lg space-y-3"
+                style={{ backgroundColor: 'var(--gd-card)', borderColor: 'rgba(200,155,60,0.45)' }}
+              >
+                <div className="flex items-center justify-between gap-2 pb-2 border-b" style={{ borderColor: 'var(--gd-border)' }}>
+                  <h3 className="text-sm font-semibold">Edit Export Knowledge</h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModalOpen(false);
+                      setEditing(null);
+                    }}
+                    aria-label="Close export knowledge editor"
+                    className="p-1.5 rounded-lg cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <form onSubmit={handleSave} className="space-y-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label className="space-y-1 block">
+                      <span style={{ color: 'var(--gd-muted)' }}>Topic</span>
+                      <input
+                        type="text"
+                        placeholder="Topic (e.g. Customs, Incoterms, Licenses)"
+                        value={topic}
+                        onChange={(e) => setTopic(e.target.value)}
+                        className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+                        style={{ borderColor: 'var(--gd-border)' }}
+                      />
+                    </label>
+                    <label className="space-y-1 block">
+                      <span className="font-medium">Title *</span>
+                      <input
+                        type="text"
+                        required
+                        autoFocus
+                        placeholder="Title *"
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent text-sm"
+                        style={{ borderColor: 'var(--gd-border)' }}
+                      />
+                    </label>
+                  </div>
+                  <label className="space-y-1 block">
+                    <span style={{ color: 'var(--gd-muted)' }}>Short Summary (optional)</span>
+                    <input
+                      type="text"
+                      placeholder="Short summary (optional)"
+                      value={summary}
+                      onChange={(e) => setSummary(e.target.value)}
+                      className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+                      style={{ borderColor: 'var(--gd-border)' }}
+                    />
+                  </label>
+                  <div className="space-y-1">
+                    <span className="block" style={{ color: 'var(--gd-muted)' }}>Detailed Steps / Checklist / Notes</span>
+                    <div className="rounded-xl p-3 border" style={{ borderColor: 'var(--gd-border)' }}>
+                      <RichTextNoteEditor
+                        value={content}
+                        onChange={setContent}
+                        placeholder="Detailed steps, checklist, or notes..."
+                        minHeightClass="min-h-[120px]"
+                      />
+                    </div>
+                  </div>
+                  <label className="space-y-1 block">
+                    <span style={{ color: 'var(--gd-muted)' }}>Tags (comma-separated)</span>
+                    <input
+                      type="text"
+                      placeholder="Tags (comma-separated)"
+                      value={tagsRaw}
+                      onChange={(e) => setTagsRaw(e.target.value)}
+                      className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+                      style={{ borderColor: 'var(--gd-border)' }}
+                    />
+                  </label>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModalOpen(false);
+                        setEditing(null);
+                      }}
+                      className="px-4 py-2 min-h-[40px] rounded-xl border cursor-pointer"
+                      style={{ borderColor: 'var(--gd-border)' }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-4 py-2 min-h-[40px] rounded-xl font-semibold cursor-pointer"
+                      style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+                    >
+                      Save
+                    </button>
+                  </div>
+                </form>
+              </div>
+            ) : (
             <div
               key={k.id}
               className="rounded-2xl p-4 sm:p-5 border space-y-2.5 text-xs flex flex-col justify-between"
@@ -228,9 +430,14 @@ export const ExportKnowledgeView: React.FC = () => {
                 </div>
                 {k.summary && <p className="font-medium">{k.summary}</p>}
                 {k.content && (
-                  <p className="whitespace-pre-line leading-relaxed" style={{ color: 'var(--gd-muted)' }}>
-                    {k.content}
-                  </p>
+                  <FormattedNoteContent
+                    content={k.content}
+                    onToggleChecklist={(lineIdx) =>
+                      updateKnowledgeItem(k.id, {
+                        content: toggleChecklistLine(k.content, lineIdx),
+                      })
+                    }
+                  />
                 )}
               </div>
 
@@ -253,118 +460,10 @@ export const ExportKnowledgeView: React.FC = () => {
                 </div>
               </div>
             </div>
-          ))}
+            ),
+          )}
         </div>
-      )}
-
-      {modalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={editing ? 'Edit Export Knowledge' : 'Add Export Knowledge'}
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-[1px]"
-          onClick={() => setModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-            style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              className="px-5 py-3 border-b flex items-center justify-between gap-2"
-              style={{ borderColor: 'var(--gd-border)' }}
-            >
-              <h3 className="text-sm sm:text-base font-semibold">
-                {editing ? 'Edit Export Knowledge' : 'Add Export Knowledge'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                aria-label="Close export knowledge dialog"
-                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleSave} className="p-5 space-y-3 overflow-y-auto text-xs">
-              <label className="space-y-1 block">
-                <span style={{ color: 'var(--gd-muted)' }}>Topic</span>
-                <input
-                  type="text"
-                  placeholder="Topic (e.g. Customs, Incoterms, Licenses)"
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                  style={{ borderColor: 'var(--gd-border)' }}
-                />
-              </label>
-              <label className="space-y-1 block">
-                <span className="font-medium">Title *</span>
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  placeholder="Title *"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border bg-transparent text-sm"
-                  style={{ borderColor: 'var(--gd-border)' }}
-                />
-              </label>
-              <label className="space-y-1 block">
-                <span style={{ color: 'var(--gd-muted)' }}>Short Summary (optional)</span>
-                <input
-                  type="text"
-                  placeholder="Short summary (optional)"
-                  value={summary}
-                  onChange={(e) => setSummary(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                  style={{ borderColor: 'var(--gd-border)' }}
-                />
-              </label>
-              <label className="space-y-1 block">
-                <span style={{ color: 'var(--gd-muted)' }}>Detailed Steps / Checklist / Notes</span>
-                <textarea
-                  rows={5}
-                  placeholder="Detailed steps, checklist, or notes..."
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  className="gd-auto-grow w-full px-3 py-2 rounded-xl border bg-transparent min-h-[120px] max-h-[50dvh]"
-                  style={{ borderColor: 'var(--gd-border)' }}
-                />
-              </label>
-              <label className="space-y-1 block">
-                <span style={{ color: 'var(--gd-muted)' }}>Tags (comma-separated)</span>
-                <input
-                  type="text"
-                  placeholder="Tags (comma-separated)"
-                  value={tagsRaw}
-                  onChange={(e) => setTagsRaw(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                  style={{ borderColor: 'var(--gd-border)' }}
-                />
-              </label>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 min-h-[44px] rounded-xl border cursor-pointer"
-                  style={{ borderColor: 'var(--gd-border)' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 min-h-[44px] rounded-xl font-semibold cursor-pointer"
-                  style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
-                >
-                  Save
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      ) : null}
 
       <ConfirmModal
         open={Boolean(deleting)}

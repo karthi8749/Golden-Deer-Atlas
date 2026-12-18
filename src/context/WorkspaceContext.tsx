@@ -557,6 +557,16 @@ interface WorkspaceContextValue {
   addCanvasArrow: (arrow: Omit<CanvasArrow, 'id' | 'updatedAt'>) => CanvasArrow;
   updateCanvasArrow: (id: string, patch: Partial<CanvasArrow>) => void;
   deleteCanvasArrow: (id: string) => void;
+  restoreCanvasSnapshot: (
+    productId: string,
+    categoryId: string | undefined,
+    snapshot: {
+      nodes: CanvasNode[];
+      edges: CanvasEdge[];
+      strokes: CanvasStroke[];
+      arrows: CanvasArrow[];
+    },
+  ) => void;
 
   // Saved Resources
   addResource: (input: {
@@ -1540,6 +1550,30 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [commitData],
   );
 
+  const restoreCanvasSnapshot = useCallback(
+    (
+      productId: string,
+      categoryId: string | undefined,
+      snapshot: {
+        nodes: CanvasNode[];
+        edges: CanvasEdge[];
+        strokes: CanvasStroke[];
+        arrows: CanvasArrow[];
+      },
+    ) => {
+      const matchesScope = (item: { productId: string; categoryId?: string }) =>
+        item.productId === productId && (!categoryId || item.categoryId === categoryId);
+      commitData((prev) => ({
+        ...prev,
+        canvasNodes: [...prev.canvasNodes.filter((n) => !matchesScope(n)), ...snapshot.nodes],
+        canvasEdges: [...prev.canvasEdges.filter((e) => !matchesScope(e)), ...snapshot.edges],
+        canvasStrokes: [...(prev.canvasStrokes || []).filter((s) => !matchesScope(s)), ...snapshot.strokes],
+        canvasArrows: [...(prev.canvasArrows || []).filter((a) => !matchesScope(a)), ...snapshot.arrows],
+      }));
+    },
+    [commitData],
+  );
+
   // Resources
   const addResource = useCallback(
     (input: {
@@ -2234,6 +2268,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       addCanvasArrow,
       updateCanvasArrow,
       deleteCanvasArrow,
+      restoreCanvasSnapshot,
       addResource,
       updateResource,
       deleteResource,
@@ -2303,6 +2338,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       addCanvasArrow,
       updateCanvasArrow,
       deleteCanvasArrow,
+      restoreCanvasSnapshot,
       addResource,
       updateResource,
       deleteResource,

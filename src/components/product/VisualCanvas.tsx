@@ -13,15 +13,29 @@ import {
   MousePointer2,
   Pencil,
   PenTool,
+  Pin,
   Plus,
+  Redo2,
+  Search,
   StickyNote,
   Trash2,
+  Undo2,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
-import { CanvasNode, CanvasNodeType, CustomField, MediaAsset, Product } from '../../types/workspace';
+import {
+  CanvasArrow,
+  CanvasEdge,
+  CanvasNode,
+  CanvasNodeType,
+  CanvasStroke,
+  CustomField,
+  MediaAsset,
+  Product,
+  ResearchEntry,
+} from '../../types/workspace';
 import { createId } from '../../utils/id';
 import { AssetPreview } from '../common/AssetPreview';
 import { ConfirmModal } from '../common/ConfirmModal';
@@ -85,6 +99,7 @@ export const VisualCanvas: React.FC<{
     addCanvasArrow,
     updateCanvasArrow,
     deleteCanvasArrow,
+    restoreCanvasSnapshot,
     addResource,
     uploadAsset,
     getAssetBlobUrl,
@@ -148,6 +163,9 @@ export const VisualCanvas: React.FC<{
   const [linkTitle, setLinkTitle] = useState('');
   const [linkNote, setLinkNote] = useState('');
 
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [pinSearch, setPinSearch] = useState('');
+
   const [pendingDelete, setPendingDelete] = useState<PendingCanvasDelete | null>(null);
 
   const [lightboxAsset, setLightboxAsset] = useState<MediaAsset | null>(null);
@@ -180,6 +198,54 @@ export const VisualCanvas: React.FC<{
   nodesRef.current = nodes;
   const edgesRef = useRef(edges);
   edgesRef.current = edges;
+  const strokesRef = useRef(strokes);
+  strokesRef.current = strokes;
+  const arrowsRef = useRef(arrows);
+  arrowsRef.current = arrows;
+
+  // Undo / Redo history stack
+  type CanvasSnapshot = {
+    nodes: CanvasNode[];
+    edges: CanvasEdge[];
+    strokes: CanvasStroke[];
+    arrows: CanvasArrow[];
+  };
+  const undoStackRef = useRef<CanvasSnapshot[]>([]);
+  const redoStackRef = useRef<CanvasSnapshot[]>([]);
+  const [, setHistoryTick] = useState(0);
+
+  const captureSnapshot = (): CanvasSnapshot => ({
+    nodes: nodesRef.current.map((n) => ({ ...n })),
+    edges: edgesRef.current.map((e) => ({ ...e })),
+    strokes: strokesRef.current.map((s) => ({ ...s, points: s.points.map((p) => ({ ...p })) })),
+    arrows: arrowsRef.current.map((a) => ({ ...a })),
+  });
+
+  const pushHistory = () => {
+    undoStackRef.current = [...undoStackRef.current.slice(-29), captureSnapshot()];
+    redoStackRef.current = [];
+    setHistoryTick((t) => t + 1);
+  };
+  const pushHistoryRef = useRef(pushHistory);
+  pushHistoryRef.current = pushHistory;
+
+  const handleUndo = () => {
+    const prev = undoStackRef.current[undoStackRef.current.length - 1];
+    if (!prev) return;
+    undoStackRef.current = undoStackRef.current.slice(0, -1);
+    redoStackRef.current = [...redoStackRef.current.slice(-29), captureSnapshot()];
+    restoreCanvasSnapshot(productIdRef.current, categoryIdRef.current, prev);
+    setHistoryTick((t) => t + 1);
+  };
+
+  const handleRedo = () => {
+    const next = redoStackRef.current[redoStackRef.current.length - 1];
+    if (!next) return;
+    redoStackRef.current = redoStackRef.current.slice(0, -1);
+    undoStackRef.current = [...undoStackRef.current.slice(-29), captureSnapshot()];
+    restoreCanvasSnapshot(productIdRef.current, categoryIdRef.current, next);
+    setHistoryTick((t) => t + 1);
+  };
   const penColorRef = useRef(penColor);
   penColorRef.current = penColor;
   const productIdRef = useRef(product.id);
@@ -253,6 +319,7 @@ export const VisualCanvas: React.FC<{
       notify('These cards are already connected.', 'info');
       return;
     }
+    pushHistoryRef.current();
     addCanvasEdge({
       productId: productIdRef.current,
       categoryId: categoryIdRef.current,
@@ -318,6 +385,7 @@ export const VisualCanvas: React.FC<{
       draggingPosRef.current = null;
       setDraggingPos(null);
       if (d.moved && dp && dp.id === d.nodeId) {
+        pushHistoryRef.current();
         updateCanvasNodeRef.current(d.nodeId, { x: dp.x, y: dp.y });
       }
     }
@@ -327,6 +395,7 @@ export const VisualCanvas: React.FC<{
       liveStrokeRef.current = null;
       setLiveStroke(null);
       if (pts && pts.length > 1) {
+        pushHistoryRef.current();
         addCanvasStrokeRef.current({
           productId: productIdRef.current,
           categoryId: categoryIdRef.current,
@@ -342,6 +411,7 @@ export const VisualCanvas: React.FC<{
       liveArrowRef.current = null;
       setLiveArrow(null);
       if (ar && Math.hypot(ar.x2 - ar.x1, ar.y2 - ar.y1) > 12) {
+        pushHistoryRef.current();
         addCanvasArrowRef.current({
           productId: productIdRef.current,
           categoryId: categoryIdRef.current,
@@ -440,9 +510,31 @@ export const VisualCanvas: React.FC<{
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const active = document.activeElement as HTMLElement | null;
+      const inInput =
+        active?.tagName === 'INPUT' ||
+        active?.tagName === 'TEXTAREA' ||
+        Boolean(active?.isContentEditable);
+
+      if ((e.ctrlKey || e.metaKey) && !inInput && !linkModalOpen && !lightboxAsset && !pendingDelete && !pinModalOpen) {
+        const key = e.key.toLowerCase();
+        if (key === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          handleUndo();
+          return;
+        }
+        if (key === 'y' || (key === 'z' && e.shiftKey)) {
+          e.preventDefault();
+          handleRedo();
+          return;
+        }
+      }
+
       if (e.key === 'Escape') {
         if (lightboxAsset) {
           setLightboxAsset(null);
+        } else if (pinModalOpen) {
+          setPinModalOpen(false);
         } else if (linkModalOpen) {
           closeLinkModal();
         } else if (editingLineKey) {
@@ -460,7 +552,7 @@ export const VisualCanvas: React.FC<{
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [connectFromId, editingId, editingLineKey, fullscreen, lightboxAsset, linkModalOpen]);
+  }, [connectFromId, editingId, editingLineKey, fullscreen, lightboxAsset, linkModalOpen, pinModalOpen, pendingDelete]);
 
   useEffect(() => {
     return () => {
@@ -737,6 +829,7 @@ export const VisualCanvas: React.FC<{
     const target = e.target as HTMLElement;
     if (target !== e.currentTarget && !target.dataset.canvasBg) return;
     const pt = toCanvasCoords(e.clientX, e.clientY);
+    pushHistory();
     const created = addCanvasNode({
       productId: product.id,
       categoryId,
@@ -893,6 +986,7 @@ export const VisualCanvas: React.FC<{
   };
 
   const createNoteCard = (type: CanvasNodeType = 'box') => {
+    pushHistory();
     const offset = (nodes.length % 6) * 28;
     const created = addCanvasNode({
       productId: product.id,
@@ -911,6 +1005,7 @@ export const VisualCanvas: React.FC<{
 
   const handleImageDropOrUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
+    pushHistory();
     let i = 0;
     try {
       for (const file of Array.from(files)) {
@@ -941,6 +1036,7 @@ export const VisualCanvas: React.FC<{
   const handleAddLinkCard = (e: React.FormEvent) => {
     e.preventDefault();
     if (!linkTitle.trim() && !linkUrl.trim()) return;
+    pushHistory();
     const res = addResource({
       url: linkUrl,
       title: linkTitle,
@@ -961,6 +1057,265 @@ export const VisualCanvas: React.FC<{
     });
     closeLinkModal();
     notify('Web link added to canvas.', 'success');
+  };
+
+  const handlePinNote = (entry: ResearchEntry) => {
+    pushHistory();
+    const offset = (nodes.length % 6) * 28;
+    const nodeType: CanvasNodeType =
+      entry.entryType === 'decision'
+        ? 'decision'
+        : entry.entryType === 'question'
+          ? 'question'
+          : 'note';
+    const created = addCanvasNode({
+      productId: product.id,
+      categoryId,
+      type: nodeType,
+      title: entry.title,
+      body: entry.content,
+      x: Math.max(20, Math.round((80 - pan.x + offset) / zoom)),
+      y: Math.max(20, Math.round((80 - pan.y + offset) / zoom)),
+      linkedEntryId: entry.id,
+      customFields: entry.customFields ? entry.customFields.map((cf) => ({ ...cf })) : [],
+    });
+    selectTool('move');
+    setSelectedId(created.id);
+    setPinModalOpen(false);
+    setPinSearch('');
+    notify('Note pinned onto canvas.', 'success');
+  };
+
+  const handleExportPng = () => {
+    if (nodes.length === 0 && strokes.length === 0 && arrows.length === 0) {
+      notify('Add at least one card, drawing, or arrow before exporting.', 'info');
+      return;
+    }
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    for (const n of nodes) {
+      const pos = getNodePos(n);
+      const nh = getNodeHeight(n.id);
+      minX = Math.min(minX, pos.x);
+      minY = Math.min(minY, pos.y);
+      maxX = Math.max(maxX, pos.x + CARD_W);
+      maxY = Math.max(maxY, pos.y + nh);
+    }
+    for (const st of strokes) {
+      for (const p of st.points) {
+        minX = Math.min(minX, p.x);
+        minY = Math.min(minY, p.y);
+        maxX = Math.max(maxX, p.x);
+        maxY = Math.max(maxY, p.y);
+      }
+    }
+    for (const ar of arrows) {
+      minX = Math.min(minX, ar.x1, ar.x2);
+      minY = Math.min(minY, ar.y1, ar.y2);
+      maxX = Math.max(maxX, ar.x1, ar.x2);
+      maxY = Math.max(maxY, ar.y1, ar.y2);
+    }
+
+    const pad = 48;
+    const width = Math.max(480, Math.ceil(maxX - minX + pad * 2));
+    const height = Math.max(320, Math.ceil(maxY - minY + pad * 2));
+    const ox = -minX + pad;
+    const oy = -minY + pad;
+    const scale = Math.min(2, Math.max(1, 2400 / Math.max(width, height)));
+
+    const off = document.createElement('canvas');
+    off.width = Math.round(width * scale);
+    off.height = Math.round(height * scale);
+    const ctx = off.getContext('2d');
+    if (!ctx) return;
+
+    const isDark = data.settings.theme === 'dark';
+    ctx.scale(scale, scale);
+
+    // Background + subtle dot grid
+    ctx.fillStyle = isDark ? '#0B1528' : '#F8F7F4';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,29,54,0.09)';
+    for (let gx = 16; gx < width; gx += 24) {
+      for (let gy = 16; gy < height; gy += 24) {
+        ctx.beginPath();
+        ctx.arc(gx, gy, 1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Helper for rounded rects
+    const roundRectPath = (x: number, y: number, w: number, h: number, r: number) => {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    };
+
+    const drawLabelPill = (x: number, y: number, label?: string) => {
+      if (!label) return;
+      ctx.font = '600 11px system-ui, sans-serif';
+      const tw = ctx.measureText(label).width;
+      const pw = tw + 14;
+      const ph = 20;
+      roundRectPath(x - pw / 2, y - ph / 2, pw, ph, 6);
+      ctx.fillStyle = isDark ? '#14233F' : '#FFFFFF';
+      ctx.fill();
+      ctx.strokeStyle = '#C89B3C';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = isDark ? '#F3D06B' : '#0F1D36';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, x, y);
+    };
+
+    // Draw connector edges
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+    for (const edge of edges) {
+      const a = nodeMap.get(edge.fromNodeId);
+      const b = nodeMap.get(edge.toNodeId);
+      if (!a || !b) continue;
+      const pa = getNodePos(a);
+      const pb = getNodePos(b);
+      const x1 = pa.x + CARD_W / 2 + ox;
+      const y1 = pa.y + getNodeHeight(a.id) / 2 + oy;
+      const x2 = pb.x + CARD_W / 2 + ox;
+      const y2 = pb.y + getNodeHeight(b.id) / 2 + oy;
+      ctx.save();
+      ctx.strokeStyle = '#C89B3C';
+      ctx.lineWidth = 2;
+      if (edge.style === 'dashed') ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.restore();
+      drawLabelPill((x1 + x2) / 2, (y1 + y2) / 2, edge.label);
+    }
+
+    // Draw freehand strokes
+    for (const st of strokes) {
+      if (st.points.length < 2) continue;
+      ctx.save();
+      ctx.strokeStyle = st.color;
+      ctx.lineWidth = st.width;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(st.points[0].x + ox, st.points[0].y + oy);
+      for (let i = 1; i < st.points.length; i++) {
+        ctx.lineTo(st.points[i].x + ox, st.points[i].y + oy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw arrows
+    for (const ar of arrows) {
+      const x1 = ar.x1 + ox;
+      const y1 = ar.y1 + oy;
+      const x2 = ar.x2 + ox;
+      const y2 = ar.y2 + oy;
+      ctx.save();
+      ctx.strokeStyle = ar.color || '#C89B3C';
+      ctx.fillStyle = ar.color || '#C89B3C';
+      ctx.lineWidth = 2.2;
+      if (ar.style === 'dashed') ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      const head = 10;
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y2 - head * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y2 - head * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      drawLabelPill((x1 + x2) / 2, (y1 + y2) / 2, ar.label);
+    }
+
+    // Draw cards
+    for (const n of nodes) {
+      const pos = getNodePos(n);
+      const x = pos.x + ox;
+      const y = pos.y + oy;
+      const h = getNodeHeight(n.id);
+      const badge = NODE_BADGE[n.type] || NODE_BADGE.note;
+
+      roundRectPath(x, y, CARD_W, h, 14);
+      ctx.fillStyle = isDark ? '#12213B' : '#FFFFFF';
+      ctx.fill();
+      ctx.strokeStyle = badge.border.startsWith('var') ? (isDark ? '#273D64' : '#E2DED5') : badge.border;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Badge label
+      ctx.font = '600 10px system-ui, sans-serif';
+      ctx.fillStyle = '#C89B3C';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(badge.label.toUpperCase(), x + 12, y + 10);
+
+      // Title
+      ctx.font = '600 13px system-ui, sans-serif';
+      ctx.fillStyle = isDark ? '#F4F5F7' : '#0F1D36';
+      const titleText = n.title.length > 28 ? `${n.title.slice(0, 27)}…` : n.title;
+      ctx.fillText(titleText, x + 12, y + 26);
+
+      // Body preview (up to 4 wrapped lines)
+      if (n.body) {
+        ctx.font = '400 11px system-ui, sans-serif';
+        ctx.fillStyle = isDark ? '#A7B4C9' : '#5F6B7A';
+        const cleanBody = n.body.replace(/\*\*|__|~~|`/g, '');
+        const words = cleanBody.split(/\s+/);
+        const lines: string[] = [];
+        let cur = '';
+        for (const w of words) {
+          const test = cur ? `${cur} ${w}` : w;
+          if (ctx.measureText(test).width > CARD_W - 24) {
+            if (cur) lines.push(cur);
+            cur = w;
+            if (lines.length >= 4) break;
+          } else {
+            cur = test;
+          }
+        }
+        if (cur && lines.length < 4) lines.push(cur);
+        lines.forEach((ln, idx) => {
+          ctx.fillText(ln, x + 12, y + 48 + idx * 15);
+        });
+      }
+    }
+
+    off.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const slug = product.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'canvas';
+      a.href = url;
+      a.download = `golden-deer-${slug}-canvas.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      notify('Canvas exported as PNG.', 'success');
+    }, 'image/png');
   };
 
   const pointsToPath = (pts: Array<{ x: number; y: number }>) => {
@@ -1101,6 +1456,17 @@ export const VisualCanvas: React.FC<{
             <span>+ Note</span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => setPinModalOpen(true)}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border cursor-pointer whitespace-nowrap shrink-0"
+            style={{ borderColor: 'var(--gd-border)' }}
+            title="Pin an existing note onto the canvas"
+          >
+            <Pin className="w-3.5 h-3.5" />
+            <span>Pin Note</span>
+          </button>
+
           <div data-tour="canvas-media" className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
@@ -1149,8 +1515,42 @@ export const VisualCanvas: React.FC<{
           </button>
         </div>
 
-        {/* Zoom & Fullscreen */}
+        {/* Undo/Redo, Export PNG, Zoom & Fullscreen */}
         <div className="flex flex-wrap items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={undoStackRef.current.length === 0}
+            className="p-1.5 rounded-lg border cursor-pointer shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
+            style={{ borderColor: 'var(--gd-border)' }}
+            title="Undo (Ctrl+Z)"
+            aria-label="Undo"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleRedo}
+            disabled={redoStackRef.current.length === 0}
+            className="p-1.5 rounded-lg border cursor-pointer shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
+            style={{ borderColor: 'var(--gd-border)' }}
+            title="Redo (Ctrl+Y)"
+            aria-label="Redo"
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleExportPng}
+            className="flex items-center gap-1 px-2 py-1.5 rounded-lg border cursor-pointer whitespace-nowrap shrink-0"
+            style={{ borderColor: 'var(--gd-border)' }}
+            title="Export Canvas as PNG"
+            aria-label="Export Canvas as PNG"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>PNG</span>
+          </button>
+          <div className="h-4 w-px mx-0.5 shrink-0" style={{ backgroundColor: 'var(--gd-border)' }} />
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.35, Number((z - 0.1).toFixed(2))))}
@@ -1441,6 +1841,7 @@ export const VisualCanvas: React.FC<{
                 onClick={(ev) => {
                   if (tool !== 'erase') return;
                   ev.stopPropagation();
+                  pushHistory();
                   deleteCanvasStroke(st.id);
                 }}
                 style={{ cursor: tool === 'erase' ? 'pointer' : 'default' }}
@@ -2188,6 +2589,113 @@ export const VisualCanvas: React.FC<{
         </div>
       )}
 
+      {/* Pin Existing Note to Canvas Modal */}
+      {pinModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 gd-dialog-backdrop">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Pin Existing Note to Canvas"
+            className="gd-dialog-panel w-full max-w-md rounded-2xl border p-5 space-y-3 shadow-2xl max-h-[82vh] flex flex-col"
+            style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Pin className="w-4 h-4" style={{ color: '#C89B3C' }} />
+                <h3 className="text-sm font-semibold">Pin Existing Note to Canvas</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPinModalOpen(false);
+                  setPinSearch('');
+                }}
+                aria-label="Close"
+                className="p-1.5 rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="relative text-xs">
+              <Search
+                className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2"
+                style={{ color: 'var(--gd-muted)' }}
+              />
+              <input
+                type="text"
+                autoFocus
+                placeholder="Search your notes..."
+                value={pinSearch}
+                onChange={(e) => setPinSearch(e.target.value)}
+                className="w-full pl-8 pr-3 py-2 rounded-xl border bg-transparent"
+                style={{ borderColor: 'var(--gd-border)' }}
+              />
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+              {(() => {
+                const q = pinSearch.trim().toLowerCase();
+                const candidates = data.entries
+                  .filter((e) => e.productId === product.id)
+                  .filter((e) =>
+                    !q
+                      ? true
+                      : e.title.toLowerCase().includes(q) || e.content.toLowerCase().includes(q),
+                  )
+                  .sort((a, b) => {
+                    const aCat = a.categoryId === categoryId ? 0 : 1;
+                    const bCat = b.categoryId === categoryId ? 0 : 1;
+                    if (aCat !== bCat) return aCat - bCat;
+                    return b.updatedAt.localeCompare(a.updatedAt);
+                  });
+
+                if (candidates.length === 0) {
+                  return (
+                    <div className="py-8 text-center text-xs" style={{ color: 'var(--gd-muted)' }}>
+                      No matching notes found for this product.
+                    </div>
+                  );
+                }
+
+                return candidates.map((entry) => {
+                  const alreadyPinned = nodes.some((n) => n.linkedEntryId === entry.id);
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => handlePinNote(entry)}
+                      className="w-full text-left p-3 rounded-xl border hover:border-[#C89B3C] transition-colors cursor-pointer space-y-1"
+                      style={{
+                        backgroundColor: 'var(--gd-surface)',
+                        borderColor: alreadyPinned ? 'rgba(200,155,60,0.5)' : 'var(--gd-border)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold truncate">{entry.title}</span>
+                        {alreadyPinned && (
+                          <span
+                            className="text-[10px] px-1.5 py-0.5 rounded font-medium shrink-0"
+                            style={{ backgroundColor: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' }}
+                          >
+                            Pinned
+                          </span>
+                        )}
+                      </div>
+                      {entry.content && (
+                        <p className="text-[11px] line-clamp-2" style={{ color: 'var(--gd-muted)' }}>
+                          {entry.content.replace(/\*\*|__|~~|`/g, '')}
+                        </p>
+                      )}
+                    </button>
+                  );
+                });
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Confirmation Modal for Deleting Cards, Lines, or Pen Drawings */}
       <ConfirmModal
         open={Boolean(pendingDelete)}
@@ -2207,6 +2715,7 @@ export const VisualCanvas: React.FC<{
         onCancel={() => setPendingDelete(null)}
         onConfirm={() => {
           if (!pendingDelete) return;
+          pushHistory();
           if (pendingDelete.kind === 'node') {
             deleteCanvasNode(pendingDelete.id);
             if (selectedId === pendingDelete.id) setSelectedId(null);

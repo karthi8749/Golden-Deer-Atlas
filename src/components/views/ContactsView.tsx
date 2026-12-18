@@ -15,6 +15,8 @@ import { useWorkspace } from '../../context/WorkspaceContext';
 import { ContactRole, CustomField, TradeContact } from '../../types/workspace';
 import { createId } from '../../utils/id';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { FormattedNoteContent, toggleChecklistLine } from '../common/FormattedNoteContent';
+import { RichTextNoteEditor } from '../common/RichTextNoteEditor';
 
 function safeHttpUrl(url?: string): string | null {
   const trimmed = (url || '').trim();
@@ -195,6 +197,279 @@ export const ContactsView: React.FC<{
         ? 'Add Buyer'
         : 'Add Supplier / Buyer';
 
+  const closeInlineEditor = () => {
+    setModalOpen(false);
+    setEditing(null);
+  };
+
+  const renderInlineContactForm = (headingText: string) => (
+    <div
+      className="rounded-2xl border shadow-lg overflow-hidden"
+      style={{ backgroundColor: 'var(--gd-card)', borderColor: 'rgba(200,155,60,0.45)' }}
+    >
+      <div
+        className="px-4 sm:px-5 py-3 border-b flex items-center justify-between gap-2"
+        style={{ borderColor: 'var(--gd-border)' }}
+      >
+        <h3 className="text-sm sm:text-base font-semibold truncate">{headingText}</h3>
+        <button
+          type="button"
+          onClick={closeInlineEditor}
+          aria-label="Close contact editor"
+          className="p-1.5 rounded-lg cursor-pointer shrink-0"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <form onSubmit={handleSave} className="p-4 sm:p-5 space-y-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="space-y-1 block">
+            <span className="font-medium">Name / Label *</span>
+            <input
+              type="text"
+              required
+              autoFocus
+              placeholder="e.g. Pollachi Coir Mill B"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+              style={{ borderColor: 'var(--gd-border)' }}
+            />
+          </label>
+          <label className="space-y-1 block">
+            <span style={{ color: 'var(--gd-muted)' }}>Role</span>
+            <select
+              value={fixedRole || role}
+              disabled={Boolean(fixedRole)}
+              onChange={(e) => setRole(e.target.value as ContactRole)}
+              className="w-full px-3 py-2 rounded-xl border disabled:opacity-70"
+              style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+            >
+              <option value="supplier">Supplier</option>
+              <option value="buyer">Buyer / Importer</option>
+              <option value="agent">CHA / Freight Agent</option>
+              <option value="custom">Other</option>
+            </select>
+          </label>
+          <label className="space-y-1 block">
+            <span style={{ color: 'var(--gd-muted)' }}>Company</span>
+            <input
+              type="text"
+              placeholder="Company name (optional)"
+              value={company}
+              onChange={(e) => setCompany(e.target.value)}
+              className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+              style={{ borderColor: 'var(--gd-border)' }}
+            />
+          </label>
+          <label className="space-y-1 block">
+            <span style={{ color: 'var(--gd-muted)' }}>Status</span>
+            <input
+              type="text"
+              placeholder="e.g. Shortlisted, Contacted"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+              style={{ borderColor: 'var(--gd-border)' }}
+            />
+          </label>
+          <label className="space-y-1 block">
+            <span style={{ color: 'var(--gd-muted)' }}>City / Hub</span>
+            <input
+              type="text"
+              placeholder="e.g. Pollachi"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+              style={{ borderColor: 'var(--gd-border)' }}
+            />
+          </label>
+          <label className="space-y-1 block">
+            <span style={{ color: 'var(--gd-muted)' }}>Country</span>
+            <input
+              type="text"
+              placeholder="e.g. India, Netherlands"
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+              className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+              style={{ borderColor: 'var(--gd-border)' }}
+            />
+          </label>
+          <label className="space-y-1 block">
+            <span style={{ color: 'var(--gd-muted)' }}>Phone / WhatsApp</span>
+            <input
+              type="tel"
+              placeholder="Phone / WhatsApp (optional)"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+              style={{ borderColor: 'var(--gd-border)' }}
+            />
+          </label>
+          <label className="space-y-1 block">
+            <span style={{ color: 'var(--gd-muted)' }}>Email</span>
+            <input
+              type="email"
+              placeholder="Email (optional)"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+              style={{ borderColor: 'var(--gd-border)' }}
+            />
+          </label>
+          <label className="space-y-1 block sm:col-span-2">
+            <span style={{ color: 'var(--gd-muted)' }}>Website</span>
+            <input
+              type="text"
+              inputMode="url"
+              placeholder="https://company.com (optional)"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+              style={{ borderColor: 'var(--gd-border)' }}
+            />
+          </label>
+        </div>
+
+        {!scopedProductId && (
+          <label className="space-y-1 block">
+            <span style={{ color: 'var(--gd-muted)' }}>Product</span>
+            <select
+              value={productId}
+              onChange={(e) => setProductId(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border"
+              style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+            >
+              <option value="">General / All Products</option>
+              {data.products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        <div className="space-y-1">
+          <span className="block" style={{ color: 'var(--gd-muted)' }}>Notes &amp; Observations</span>
+          <div className="rounded-xl p-3 border" style={{ borderColor: 'var(--gd-border)' }}>
+            <RichTextNoteEditor
+              value={notes}
+              onChange={setNotes}
+              placeholder="Notes, capacity, sample observations..."
+              minHeightClass="min-h-[100px]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="space-y-1 block">
+            <span style={{ color: 'var(--gd-muted)' }}>Pros</span>
+            <input
+              type="text"
+              placeholder="Pros (optional)"
+              value={pros}
+              onChange={(e) => setPros(e.target.value)}
+              className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+              style={{ borderColor: 'var(--gd-border)' }}
+            />
+          </label>
+          <label className="space-y-1 block">
+            <span style={{ color: 'var(--gd-muted)' }}>Cons / Risks</span>
+            <input
+              type="text"
+              placeholder="Cons / Risks (optional)"
+              value={cons}
+              onChange={(e) => setCons(e.target.value)}
+              className="gd-no-focus-outline w-full px-3 py-2 rounded-xl border bg-transparent"
+              style={{ borderColor: 'var(--gd-border)' }}
+            />
+          </label>
+        </div>
+
+        {/* Custom fields */}
+        <div
+          className="rounded-xl p-3 border space-y-2"
+          style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold">Custom Fields (MOQ, Price, Terms...)</span>
+            <button
+              type="button"
+              onClick={() =>
+                setCustomFields([
+                  ...customFields,
+                  { id: createId('cf'), label: '', value: '', type: 'text' },
+                ])
+              }
+              className="px-2.5 py-1.5 min-h-[36px] rounded-lg font-medium cursor-pointer shrink-0"
+              style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+            >
+              + Add Field
+            </button>
+          </div>
+          {customFields.map((cf, idx) => (
+            <div key={cf.id} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+              <input
+                type="text"
+                aria-label={`Custom field ${idx + 1} label`}
+                placeholder="Label"
+                value={cf.label}
+                onChange={(e) =>
+                  setCustomFields(
+                    customFields.map((x) => (x.id === cf.id ? { ...x, label: e.target.value } : x)),
+                  )
+                }
+                className="min-w-0 flex-1 w-full sm:w-auto px-2.5 py-1.5 rounded-lg border bg-transparent"
+                style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+              />
+              <input
+                type="text"
+                aria-label={`Custom field ${idx + 1} value`}
+                placeholder="Value"
+                value={cf.value}
+                onChange={(e) =>
+                  setCustomFields(
+                    customFields.map((x) => (x.id === cf.id ? { ...x, value: e.target.value } : x)),
+                  )
+                }
+                className="min-w-0 flex-1 w-full sm:w-auto px-2.5 py-1.5 rounded-lg border bg-transparent"
+                style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+              />
+              <button
+                type="button"
+                onClick={() => setCustomFields(customFields.filter((x) => x.id !== cf.id))}
+                aria-label={`Remove custom field ${cf.label || idx + 1}`}
+                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg cursor-pointer shrink-0"
+                style={{ color: isDark ? '#F87171' : '#B91C1C' }}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex justify-end gap-2 pt-1">
+          <button
+            type="button"
+            onClick={closeInlineEditor}
+            className="px-4 py-2 min-h-[40px] rounded-xl border cursor-pointer"
+            style={{ borderColor: 'var(--gd-border)' }}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="px-4 py-2 min-h-[40px] rounded-xl font-semibold cursor-pointer"
+            style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+          >
+            Save Contact
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -245,7 +520,9 @@ export const ContactsView: React.FC<{
           ))}
       </div>
 
-      {list.length === 0 ? (
+      {modalOpen && !editing && renderInlineContactForm(modalCreateHeading)}
+
+      {list.length === 0 && !modalOpen ? (
         <div
           className="rounded-2xl p-8 border border-dashed text-center space-y-2 text-xs"
           style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
@@ -256,9 +533,16 @@ export const ContactsView: React.FC<{
             Only contact name is required — add MOQ, quoted price, location, or any custom field you need.
           </p>
         </div>
-      ) : (
+      ) : list.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {list.map((c) => {
+            if (modalOpen && editing?.id === c.id) {
+              return (
+                <div key={c.id} className="md:col-span-2">
+                  {renderInlineContactForm(`Edit ${editing.name}`)}
+                </div>
+              );
+            }
             const prod = data.products.find((p) => p.id === c.productId);
             const telHref = safeTelHref(c.phone);
             const mailHref = safeMailHref(c.email);
@@ -399,7 +683,16 @@ export const ContactsView: React.FC<{
                   </div>
                 )}
 
-                {c.notes && <p className="leading-relaxed whitespace-pre-line">{c.notes}</p>}
+                {c.notes && (
+                  <FormattedNoteContent
+                    content={c.notes}
+                    onToggleChecklist={(lineIdx) =>
+                      updateContact(c.id, {
+                        notes: toggleChecklistLine(c.notes, lineIdx),
+                      })
+                    }
+                  />
+                )}
 
                 {(c.pros || c.cons) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -437,287 +730,7 @@ export const ContactsView: React.FC<{
             );
           })}
         </div>
-      )}
-
-      {/* Modal Editor */}
-      {modalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={editing ? `Edit ${editing.name}` : modalCreateHeading}
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-[1px]"
-          onClick={() => setModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
-            style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              className="px-5 py-3 border-b flex items-center justify-between gap-2"
-              style={{ borderColor: 'var(--gd-border)' }}
-            >
-              <h3 className="text-sm sm:text-base font-semibold truncate">
-                {editing ? `Edit ${editing.name}` : modalCreateHeading}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                aria-label="Close contact dialog"
-                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleSave} className="p-5 space-y-3 overflow-y-auto text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="space-y-1 block">
-                  <span className="font-medium">Name / Label *</span>
-                  <input
-                    type="text"
-                    required
-                    autoFocus
-                    placeholder="e.g. Pollachi Coir Mill B"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                    style={{ borderColor: 'var(--gd-border)' }}
-                  />
-                </label>
-                <label className="space-y-1 block">
-                  <span style={{ color: 'var(--gd-muted)' }}>Role</span>
-                  <select
-                    value={fixedRole || role}
-                    disabled={Boolean(fixedRole)}
-                    onChange={(e) => setRole(e.target.value as ContactRole)}
-                    className="w-full px-3 py-2 rounded-xl border bg-transparent disabled:opacity-70"
-                    style={{ borderColor: 'var(--gd-border)' }}
-                  >
-                    <option value="supplier">Supplier</option>
-                    <option value="buyer">Buyer / Importer</option>
-                    <option value="agent">CHA / Freight Agent</option>
-                    <option value="custom">Other</option>
-                  </select>
-                </label>
-                <label className="space-y-1 block">
-                  <span style={{ color: 'var(--gd-muted)' }}>Company</span>
-                  <input
-                    type="text"
-                    placeholder="Company name (optional)"
-                    value={company}
-                    onChange={(e) => setCompany(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                    style={{ borderColor: 'var(--gd-border)' }}
-                  />
-                </label>
-                <label className="space-y-1 block">
-                  <span style={{ color: 'var(--gd-muted)' }}>Status</span>
-                  <input
-                    type="text"
-                    placeholder="e.g. Shortlisted, Contacted"
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                    style={{ borderColor: 'var(--gd-border)' }}
-                  />
-                </label>
-                <label className="space-y-1 block">
-                  <span style={{ color: 'var(--gd-muted)' }}>City / Hub</span>
-                  <input
-                    type="text"
-                    placeholder="e.g. Pollachi"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                    style={{ borderColor: 'var(--gd-border)' }}
-                  />
-                </label>
-                <label className="space-y-1 block">
-                  <span style={{ color: 'var(--gd-muted)' }}>Country</span>
-                  <input
-                    type="text"
-                    placeholder="e.g. India, Netherlands"
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                    style={{ borderColor: 'var(--gd-border)' }}
-                  />
-                </label>
-                <label className="space-y-1 block">
-                  <span style={{ color: 'var(--gd-muted)' }}>Phone / WhatsApp</span>
-                  <input
-                    type="tel"
-                    placeholder="Phone / WhatsApp (optional)"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                    style={{ borderColor: 'var(--gd-border)' }}
-                  />
-                </label>
-                <label className="space-y-1 block">
-                  <span style={{ color: 'var(--gd-muted)' }}>Email</span>
-                  <input
-                    type="email"
-                    placeholder="Email (optional)"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                    style={{ borderColor: 'var(--gd-border)' }}
-                  />
-                </label>
-                <label className="space-y-1 block sm:col-span-2">
-                  <span style={{ color: 'var(--gd-muted)' }}>Website</span>
-                  <input
-                    type="text"
-                    inputMode="url"
-                    placeholder="https://company.com (optional)"
-                    value={website}
-                    onChange={(e) => setWebsite(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                    style={{ borderColor: 'var(--gd-border)' }}
-                  />
-                </label>
-              </div>
-
-              {!scopedProductId && (
-                <label className="space-y-1 block">
-                  <span style={{ color: 'var(--gd-muted)' }}>Product</span>
-                  <select
-                    value={productId}
-                    onChange={(e) => setProductId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                    style={{ borderColor: 'var(--gd-border)' }}
-                  >
-                    <option value="">General / All Products</option>
-                    {data.products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-
-              <label className="space-y-1 block">
-                <span style={{ color: 'var(--gd-muted)' }}>Notes &amp; Observations</span>
-                <textarea
-                  rows={3}
-                  placeholder="Notes, capacity, sample observations..."
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                  style={{ borderColor: 'var(--gd-border)' }}
-                />
-              </label>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="space-y-1 block">
-                  <span style={{ color: 'var(--gd-muted)' }}>Pros</span>
-                  <input
-                    type="text"
-                    placeholder="Pros (optional)"
-                    value={pros}
-                    onChange={(e) => setPros(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                    style={{ borderColor: 'var(--gd-border)' }}
-                  />
-                </label>
-                <label className="space-y-1 block">
-                  <span style={{ color: 'var(--gd-muted)' }}>Cons / Risks</span>
-                  <input
-                    type="text"
-                    placeholder="Cons / Risks (optional)"
-                    value={cons}
-                    onChange={(e) => setCons(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border bg-transparent"
-                    style={{ borderColor: 'var(--gd-border)' }}
-                  />
-                </label>
-              </div>
-
-              {/* Custom fields */}
-              <div
-                className="rounded-xl p-3 border space-y-2"
-                style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">Custom Fields (MOQ, Price, Terms...)</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCustomFields([
-                        ...customFields,
-                        { id: createId('cf'), label: '', value: '', type: 'text' },
-                      ])
-                    }
-                    className="px-2.5 py-1.5 min-h-[36px] rounded-lg font-medium cursor-pointer shrink-0"
-                    style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
-                  >
-                    + Add Field
-                  </button>
-                </div>
-                {customFields.map((cf, idx) => (
-                  <div key={cf.id} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                    <input
-                      type="text"
-                      aria-label={`Custom field ${idx + 1} label`}
-                      placeholder="Label"
-                      value={cf.label}
-                      onChange={(e) =>
-                        setCustomFields(
-                          customFields.map((x) => (x.id === cf.id ? { ...x, label: e.target.value } : x)),
-                        )
-                      }
-                      className="min-w-0 flex-1 w-full sm:w-auto px-2.5 py-1.5 rounded-lg border bg-transparent"
-                      style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
-                    />
-                    <input
-                      type="text"
-                      aria-label={`Custom field ${idx + 1} value`}
-                      placeholder="Value"
-                      value={cf.value}
-                      onChange={(e) =>
-                        setCustomFields(
-                          customFields.map((x) => (x.id === cf.id ? { ...x, value: e.target.value } : x)),
-                        )
-                      }
-                      className="min-w-0 flex-1 w-full sm:w-auto px-2.5 py-1.5 rounded-lg border bg-transparent"
-                      style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setCustomFields(customFields.filter((x) => x.id !== cf.id))}
-                      aria-label={`Remove custom field ${cf.label || idx + 1}`}
-                      className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg cursor-pointer shrink-0"
-                      style={{ color: isDark ? '#F87171' : '#B91C1C' }}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 min-h-[44px] rounded-xl border cursor-pointer"
-                  style={{ borderColor: 'var(--gd-border)' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 min-h-[44px] rounded-xl font-semibold cursor-pointer"
-                  style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
-                >
-                  Save Contact
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      ) : null}
 
       <ConfirmModal
         open={Boolean(deleting)}
