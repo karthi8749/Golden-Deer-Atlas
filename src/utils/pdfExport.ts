@@ -311,19 +311,19 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
     }
     .doc-brand-bar {
       display: flex;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding-bottom: 8px;
-      margin-bottom: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
       border-bottom: 2px solid #C89B3C;
     }
     .doc-brand-left {
       display: flex;
-      flex-direction: column;
+      flex-direction: row;
       align-items: center;
-      text-align: center;
-      gap: 2px;
+      text-align: left;
+      gap: 10px;
     }
     .doc-brand-logo {
       width: 92px;
