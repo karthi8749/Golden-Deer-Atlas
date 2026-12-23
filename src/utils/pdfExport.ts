@@ -120,6 +120,22 @@ function renderMarkdownToPrintHtml(content: string): string {
   return parts.join('');
 }
 
+async function resolveUrlToDataUrl(url: string): Promise<string | null> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
 async function resolveImageDataUrl(
   assetId: string,
   getAssetBlobUrl: (id: string) => Promise<string | null>,
@@ -128,14 +144,7 @@ async function resolveImageDataUrl(
     const url = await getAssetBlobUrl(assetId);
     if (!url) return null;
     if (url.startsWith('data:')) return url;
-    const res = await fetch(url);
-    const blob = await res.blob();
-    return await new Promise<string | null>((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
-      reader.onerror = () => resolve(url);
-      reader.readAsDataURL(blob);
-    });
+    return (await resolveUrlToDataUrl(url)) || url;
   } catch {
     return null;
   }
@@ -169,12 +178,13 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
     }
   }
 
-  await Promise.all(
-    Array.from(uniqueImgIds).map(async (id) => {
+  const [logoDataUrl] = await Promise.all([
+    resolveUrlToDataUrl('./deer-logo-sm.png'),
+    ...Array.from(uniqueImgIds).map(async (id) => {
       const resolved = await resolveImageDataUrl(id, getAssetBlobUrl);
       if (resolved) imageUrlByAssetId.set(id, resolved);
     }),
-  );
+  ]);
 
   const notesHtml = entries
     .map((entry, idx) => {
@@ -299,19 +309,58 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
     .page-margin-spacer {
       height: 14mm;
     }
-    .doc-header {
-      border-left: 5px solid #C89B3C;
-      padding: 4px 0 12px 14px;
-      margin-bottom: 18px;
-      border-bottom: 1px solid #e2e8f0;
+    .doc-brand-bar {
       display: flex;
+      align-items: center;
       justify-content: space-between;
-      align-items: flex-end;
-      gap: 16px;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 2px solid #C89B3C;
+    }
+    .doc-brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .doc-brand-logo {
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
+      display: block;
+    }
+    .doc-brand-name {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #0F1D36;
+      line-height: 1.1;
+    }
+    .doc-brand-sub {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      color: #9A701E;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+    .doc-count-pill {
+      font-size: 11px;
+      font-weight: 600;
+      color: #0F1D36;
+      background: #fef9ec;
+      border: 1px solid #e6d39c;
+      border-radius: 999px;
+      padding: 3px 10px;
+      white-space: nowrap;
+    }
+    .doc-header {
+      padding: 2px 0 12px;
+      margin-bottom: 16px;
     }
     .doc-title {
       margin: 0;
-      font-size: 22px;
+      font-size: 21px;
       font-weight: 800;
       color: #0F1D36;
       letter-spacing: -0.02em;
@@ -322,16 +371,11 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
       font-weight: 600;
       color: #9A701E;
     }
-    .doc-meta {
-      text-align: right;
-      font-size: 11px;
-      color: #64748b;
-      white-space: nowrap;
-    }
     .note-card {
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 14px 16px;
+      border: 1px solid #e6dcc3;
+      border-left: 4px solid #C89B3C;
+      border-radius: 12px;
+      padding: 16px 18px;
       margin-bottom: 14px;
       background: #ffffff;
     }
@@ -350,13 +394,15 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
       border: 1px solid #f0dfb0;
       border-radius: 4px;
       padding: 1px 6px;
-      margin-bottom: 3px;
+      margin-bottom: 4px;
     }
     .note-header {
       display: flex;
       align-items: flex-start;
-      gap: 8px;
-      margin-bottom: 8px;
+      gap: 9px;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid #f1ece0;
       break-after: avoid;
     }
     .note-num {
@@ -495,21 +541,27 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
     <tbody>
       <tr>
         <td>
-          <header class="doc-header">
-            <div>
-              <h1 class="doc-title">${escapeHtml(categoryHeading || 'Research Notes')}</h1>
+          <div class="doc-brand-bar">
+            <div class="doc-brand-left">
               ${
-                sideHeading.trim()
-                  ? `<p class="doc-side-heading">${escapeHtml(sideHeading.trim())}</p>`
+                logoDataUrl
+                  ? `<img src="${logoDataUrl}" alt="Golden Deer" class="doc-brand-logo" />`
                   : ''
               }
+              <div>
+                <div class="doc-brand-name">GOLDEN DEER</div>
+                <div class="doc-brand-sub">Atlas</div>
+              </div>
             </div>
-            <div class="doc-meta">
-              <div><strong>Golden Deer Atlas</strong></div>
-              <div>${entries.length} ${entries.length === 1 ? 'note' : 'notes'} • ${escapeHtml(
-                new Date().toLocaleDateString(),
-              )}</div>
-            </div>
+            <div class="doc-count-pill">${entries.length} ${entries.length === 1 ? 'Note' : 'Notes'}</div>
+          </div>
+          <header class="doc-header">
+            <h1 class="doc-title">${escapeHtml(categoryHeading || 'Research Notes')}</h1>
+            ${
+              sideHeading.trim()
+                ? `<p class="doc-side-heading">${escapeHtml(sideHeading.trim())}</p>`
+                : ''
+            }
           </header>
           <main>${notesHtml}</main>
         </td>
