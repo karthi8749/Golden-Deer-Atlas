@@ -324,25 +324,25 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
       gap: 10px;
     }
     .doc-brand-logo {
-      width: 38px;
-      height: 38px;
+      width: 56px;
+      height: 56px;
       object-fit: contain;
       display: block;
     }
     .doc-brand-name {
-      font-size: 16px;
+      font-size: 19px;
       font-weight: 800;
       letter-spacing: 0.08em;
-      color: #0F1D36;
+      color: #C89B3C;
       line-height: 1.1;
     }
     .doc-brand-sub {
-      font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.16em;
-      color: #9A701E;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: #0F1D36;
       text-transform: uppercase;
-      margin-top: 2px;
+      margin-top: 3px;
     }
     .doc-count-pill {
       font-size: 11px;
