@@ -311,17 +311,19 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
     }
     .doc-brand-bar {
       display: flex;
-      align-items: center;
+      align-items: flex-end;
       justify-content: space-between;
       gap: 12px;
-      padding-bottom: 12px;
-      margin-bottom: 12px;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
       border-bottom: 2px solid #C89B3C;
     }
     .doc-brand-left {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 10px;
+      text-align: center;
+      gap: 2px;
     }
     .doc-brand-logo {
       width: 92px;
@@ -335,7 +337,7 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
       letter-spacing: 0.18em;
       color: #C89B3C;
       text-transform: uppercase;
-      line-height: 1.2;
+      line-height: 1.1;
     }
     .doc-brand-sub {
       font-size: 9.5px;
@@ -343,7 +345,7 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
       letter-spacing: 0.26em;
       color: #0F1D36;
       text-transform: uppercase;
-      margin-top: 2px;
+      margin-top: 1px;
     }
     .doc-count-pill {
       font-size: 11px;
@@ -356,8 +358,8 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
       white-space: nowrap;
     }
     .doc-header {
-      padding: 2px 0 12px;
-      margin-bottom: 16px;
+      padding: 0 0 8px;
+      margin-bottom: 10px;
     }
     .doc-title {
       margin: 0;
