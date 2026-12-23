@@ -95,6 +95,7 @@ export const CategoriesSection: React.FC<{
   const [deletingEntry, setDeletingEntry] = useState<ResearchEntry | null>(null);
   const [diffEntry, setDiffEntry] = useState<ResearchEntry | null>(null);
   const [pdfExportOpen, setPdfExportOpen] = useState(false);
+  const [pdfListTarget, setPdfListTarget] = useState<ResearchCategory | 'all' | null>(null);
 
   const [highlightedEntryId, setHighlightedEntryId] = useState<string | null>(null);
   const entryRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -840,21 +841,35 @@ export const CategoriesSection: React.FC<{
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base sm:text-lg font-semibold">Categories</h2>
 
-        <button
-          type="button"
-          data-tour="cat-new"
-          onClick={() => {
-            setEditingCat(null);
-            setNewCatName('');
-            setNewCatDesc('');
-            setShowNewCat(true);
-          }}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-          style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
-        >
-          <FolderPlus className="w-4 h-4" />
-          <span>+ New Category</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {data.entries.some((e) => e.productId === product.id) && (
+            <button
+              type="button"
+              onClick={() => setPdfListTarget('all')}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer whitespace-nowrap"
+              style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+              title="Download all notes in this product as PDF"
+            >
+              <FileDown className="w-3.5 h-3.5" style={{ color: '#C89B3C' }} />
+              <span>Download PDF</span>
+            </button>
+          )}
+          <button
+            type="button"
+            data-tour="cat-new"
+            onClick={() => {
+              setEditingCat(null);
+              setNewCatName('');
+              setNewCatDesc('');
+              setShowNewCat(true);
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+          >
+            <FolderPlus className="w-4 h-4" />
+            <span>+ New Category</span>
+          </button>
+        </div>
       </div>
 
       {showNewCat && !editingCat && (
@@ -985,20 +1000,77 @@ export const CategoriesSection: React.FC<{
                 </div>
 
                 <div
-                  className="pt-2.5 border-t flex items-center justify-between text-xs"
+                  className="pt-2.5 border-t flex items-center justify-between gap-2 text-xs"
                   style={{ borderColor: 'var(--gd-border)', color: 'var(--gd-muted)' }}
                 >
                   <span>
                     {entryCount} notes · {nodeCount} canvas
                   </span>
-                  <span className="font-semibold" style={{ color: 'var(--gd-gold-strong)' }}>
-                    Open →
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {entryCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPdfListTarget(cat);
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer"
+                        style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-surface)', color: 'var(--gd-text)' }}
+                        title={`Download ${cat.name} notes as PDF`}
+                        aria-label={`Download ${cat.name} notes as PDF`}
+                      >
+                        <FileDown className="w-3 h-3" style={{ color: '#C89B3C' }} />
+                        <span>PDF</span>
+                      </button>
+                    )}
+                    <span className="font-semibold" style={{ color: 'var(--gd-gold-strong)' }}>
+                      Open →
+                    </span>
+                  </div>
                 </div>
               </div>
             );
           })}
         </div>
+      )}
+
+      {pdfListTarget && (
+        <NotesPdfExportModal
+          open={Boolean(pdfListTarget)}
+          defaultHeading={
+            pdfListTarget === 'all'
+              ? product.name
+              : `${product.name} — ${pdfListTarget.name}`
+          }
+          defaultSideHeading={
+            pdfListTarget === 'all'
+              ? product.description || ''
+              : pdfListTarget.description || ''
+          }
+          entries={
+            pdfListTarget === 'all'
+              ? (() => {
+                  const catOrder = new Map(categories.map((c, i) => [c.id, i]));
+                  return data.entries
+                    .filter((e) => e.productId === product.id)
+                    .sort((a, b) => {
+                      const oa = a.categoryId ? (catOrder.get(a.categoryId) ?? 999) : 999;
+                      const ob = b.categoryId ? (catOrder.get(b.categoryId) ?? 999) : 999;
+                      if (oa !== ob) return oa - ob;
+                      return a.createdAt.localeCompare(b.createdAt);
+                    });
+                })()
+              : data.entries.filter(
+                  (e) => e.productId === product.id && e.categoryId === pdfListTarget.id,
+                )
+          }
+          categoryNamesById={
+            pdfListTarget === 'all'
+              ? Object.fromEntries(categories.map((c) => [c.id, c.name]))
+              : undefined
+          }
+          onClose={() => setPdfListTarget(null)}
+        />
       )}
     </div>
   );

@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Archive, FolderKanban, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Archive, FileDown, FolderKanban, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { Product } from '../../types/workspace';
 import { formatRelativeTime } from '../../utils/format';
 import { AssetPreview } from '../common/AssetPreview';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { NotesPdfExportModal } from '../common/NotesPdfExportModal';
 import { ProductFormModal } from '../product/ProductFormModal';
 
 export const ProductsView: React.FC = () => {
@@ -14,6 +15,7 @@ export const ProductsView: React.FC = () => {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
+  const [pdfProduct, setPdfProduct] = useState<Product | null>(null);
 
   useEffect(() => {
     if (!formOpen) return;
@@ -193,6 +195,17 @@ export const ProductsView: React.FC = () => {
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
+                      disabled={entryCount === 0}
+                      onClick={() => setPdfProduct(prod)}
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+                      title={entryCount > 0 ? 'Download notes as PDF' : 'No notes to download'}
+                      aria-label={`Download ${prod.name} notes as PDF`}
+                    >
+                      <FileDown className="w-4 h-4" style={{ color: '#C89B3C' }} />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
                         setEditing(prod);
                         setFormOpen(true);
@@ -251,6 +264,36 @@ export const ProductsView: React.FC = () => {
             onCreated={(p) => openProduct(p.id, 'categories')}
           />
         </div>
+      )}
+
+      {pdfProduct && (
+        <NotesPdfExportModal
+          open={Boolean(pdfProduct)}
+          defaultHeading={pdfProduct.name}
+          defaultSideHeading={pdfProduct.description || ''}
+          entries={(() => {
+            const catOrder = new Map(
+              data.categories
+                .filter((c) => c.productId === pdfProduct.id)
+                .sort((a, b) => a.order - b.order)
+                .map((c, i) => [c.id, i]),
+            );
+            return data.entries
+              .filter((e) => e.productId === pdfProduct.id)
+              .sort((a, b) => {
+                const oa = a.categoryId ? (catOrder.get(a.categoryId) ?? 999) : 999;
+                const ob = b.categoryId ? (catOrder.get(b.categoryId) ?? 999) : 999;
+                if (oa !== ob) return oa - ob;
+                return a.createdAt.localeCompare(b.createdAt);
+              });
+          })()}
+          categoryNamesById={Object.fromEntries(
+            data.categories
+              .filter((c) => c.productId === pdfProduct.id)
+              .map((c) => [c.id, c.name]),
+          )}
+          onClose={() => setPdfProduct(null)}
+        />
       )}
 
       <ConfirmModal

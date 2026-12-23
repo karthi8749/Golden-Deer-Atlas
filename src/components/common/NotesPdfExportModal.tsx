@@ -18,6 +18,7 @@ interface NotesPdfExportModalProps {
   defaultHeading: string;
   defaultSideHeading?: string;
   entries: ResearchEntry[];
+  categoryNamesById?: Record<string, string>;
   onClose: () => void;
 }
 
@@ -26,6 +27,7 @@ export const NotesPdfExportModal: React.FC<NotesPdfExportModalProps> = ({
   defaultHeading,
   defaultSideHeading = '',
   entries,
+  categoryNamesById,
   onClose,
 }) => {
   const { data, getAssetBlobUrl, notify } = useWorkspace();
@@ -105,6 +107,7 @@ export const NotesPdfExportModal: React.FC<NotesPdfExportModalProps> = ({
         assets: data.assets,
         resources: data.resources,
         getAssetBlobUrl,
+        categoryNamesById,
         includeTimestamps: false,
         includeLinks,
       });
@@ -285,9 +288,19 @@ export const NotesPdfExportModal: React.FC<NotesPdfExportModalProps> = ({
                         <p className="text-xs sm:text-sm font-semibold truncate">
                           {entry.title || 'Untitled Note'}
                         </p>
-                        <p className="text-[11px]" style={{ color: 'var(--gd-muted)' }}>
-                          {imgCount} {imgCount === 1 ? 'image' : 'images'}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]" style={{ color: 'var(--gd-muted)' }}>
+                          {entry.categoryId && categoryNamesById?.[entry.categoryId] && (
+                            <span
+                              className="px-1.5 py-0.2 rounded font-medium"
+                              style={{ backgroundColor: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' }}
+                            >
+                              {categoryNamesById[entry.categoryId]}
+                            </span>
+                          )}
+                          <span>
+                            {imgCount} {imgCount === 1 ? 'image' : 'images'}
+                          </span>
+                        </div>
                       </div>
                     </div>
 

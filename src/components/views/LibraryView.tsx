@@ -703,6 +703,7 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
             : 'Research Library Notes'
         }
         entries={list}
+        categoryNamesById={Object.fromEntries(data.categories.map((c) => [c.id, c.name]))}
         onClose={() => setPdfExportOpen(false)}
       />
 

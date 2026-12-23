@@ -7,6 +7,7 @@ export interface PdfExportOptions {
   assets: MediaAsset[];
   resources: SavedResource[];
   getAssetBlobUrl: (assetId: string) => Promise<string | null>;
+  categoryNamesById?: Record<string, string>;
   includeTimestamps?: boolean;
   includeLinks: boolean;
 }
@@ -148,6 +149,7 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
     assets,
     resources,
     getAssetBlobUrl,
+    categoryNamesById,
     includeTimestamps = false,
     includeLinks,
   } = options;
@@ -234,11 +236,20 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
           )}</div>`
         : '';
 
+      const catName =
+        entry.categoryId && categoryNamesById?.[entry.categoryId]
+          ? categoryNamesById[entry.categoryId]
+          : '';
+      const categoryBadgeHtml = catName
+        ? `<div class="note-cat-badge">${escapeHtml(catName)}</div>`
+        : '';
+
       return `
         <section class="note-card">
           <div class="note-header">
             <span class="note-num">${idx + 1}.</span>
             <div class="note-title-wrap">
+              ${categoryBadgeHtml}
               <h2 class="note-title">${escapeHtml(entry.title || 'Untitled Note')}</h2>
               ${timestampHtml}
             </div>
@@ -323,6 +334,23 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
       padding: 14px 16px;
       margin-bottom: 14px;
       background: #ffffff;
+    }
+    .note-card + .note-card {
+      page-break-before: always;
+      break-before: page;
+    }
+    .note-cat-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #9A701E;
+      background: #fef9ec;
+      border: 1px solid #f0dfb0;
+      border-radius: 4px;
+      padding: 1px 6px;
+      margin-bottom: 3px;
     }
     .note-header {
       display: flex;
