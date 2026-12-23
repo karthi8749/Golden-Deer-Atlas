@@ -2,15 +2,17 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Compass,
+  FileDown,
   FolderKanban,
   HelpCircle,
   Plus,
   Sparkles,
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
-import { TimelineEvent } from '../../types/workspace';
+import { Product, TimelineEvent } from '../../types/workspace';
 import { formatRelativeTime } from '../../utils/format';
 import { AssetPreview } from '../common/AssetPreview';
+import { NotesPdfExportModal } from '../common/NotesPdfExportModal';
 import { QuickCaptureTab } from '../layout/QuickCaptureModal';
 import { ProductFormModal } from '../product/ProductFormModal';
 
@@ -28,6 +30,7 @@ export const DashboardView: React.FC<{
   } = useWorkspace();
 
   const [newProductOpen, setNewProductOpen] = useState(false);
+  const [pdfProduct, setPdfProduct] = useState<Product | null>(null);
 
   useEffect(() => {
     if (!newProductOpen) return;
@@ -404,9 +407,31 @@ export const DashboardView: React.FC<{
                             <span className="truncate" style={{ color: 'var(--gd-muted)' }}>
                               {prodCats.length} categories · {prodEntries.length} notes · {prodNodes.length} canvas
                             </span>
-                            <span className="font-semibold shrink-0" style={{ color: 'var(--gd-gold-strong)' }}>
-                              Open →
-                            </span>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {prodEntries.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setPdfProduct(prod);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer"
+                                  style={{
+                                    borderColor: 'var(--gd-border)',
+                                    backgroundColor: 'var(--gd-surface)',
+                                    color: 'var(--gd-text)',
+                                  }}
+                                  title={`Download ${prod.name} notes as PDF`}
+                                  aria-label={`Download ${prod.name} notes as PDF`}
+                                >
+                                  <FileDown className="w-3 h-3" style={{ color: '#C89B3C' }} />
+                                  <span>PDF</span>
+                                </button>
+                              )}
+                              <span className="font-semibold" style={{ color: 'var(--gd-gold-strong)' }}>
+                                Open →
+                              </span>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -480,6 +505,36 @@ export const DashboardView: React.FC<{
           </div>
         </div>
       </div>
+
+      {pdfProduct && (
+        <NotesPdfExportModal
+          open={Boolean(pdfProduct)}
+          defaultHeading={pdfProduct.name}
+          defaultSideHeading={pdfProduct.description || ''}
+          entries={(() => {
+            const catOrder = new Map(
+              data.categories
+                .filter((c) => c.productId === pdfProduct.id)
+                .sort((a, b) => a.order - b.order)
+                .map((c, i) => [c.id, i]),
+            );
+            return data.entries
+              .filter((e) => e.productId === pdfProduct.id)
+              .sort((a, b) => {
+                const oa = a.categoryId ? (catOrder.get(a.categoryId) ?? 999) : 999;
+                const ob = b.categoryId ? (catOrder.get(b.categoryId) ?? 999) : 999;
+                if (oa !== ob) return oa - ob;
+                return a.createdAt.localeCompare(b.createdAt);
+              });
+          })()}
+          categoryNamesById={Object.fromEntries(
+            data.categories
+              .filter((c) => c.productId === pdfProduct.id)
+              .map((c) => [c.id, c.name]),
+          )}
+          onClose={() => setPdfProduct(null)}
+        />
+      )}
 
       {newProductOpen && (
         <div role="dialog" aria-modal="true" aria-label="Add New Product Workspace">
