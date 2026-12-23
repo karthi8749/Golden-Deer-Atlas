@@ -179,7 +179,7 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
   }
 
   const [logoDataUrl] = await Promise.all([
-    resolveUrlToDataUrl('./deer-logo-sm.png'),
+    resolveUrlToDataUrl('./deer-logo.png'),
     ...Array.from(uniqueImgIds).map(async (id) => {
       const resolved = await resolveImageDataUrl(id, getAssetBlobUrl);
       if (resolved) imageUrlByAssetId.set(id, resolved);
@@ -324,22 +324,23 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
       gap: 10px;
     }
     .doc-brand-logo {
-      width: 76px;
-      height: 76px;
+      width: 92px;
+      height: 92px;
       object-fit: contain;
       display: block;
     }
     .doc-brand-name {
-      font-size: 16px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      color: #C89B3C;
-      line-height: 1.1;
-    }
-    .doc-brand-sub {
-      font-size: 10px;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.18em;
+      color: #C89B3C;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+    .doc-brand-sub {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.26em;
       color: #0F1D36;
       text-transform: uppercase;
       margin-top: 2px;
