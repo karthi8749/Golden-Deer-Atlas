@@ -7,6 +7,7 @@ import {
   Clock,
   Download,
   ExternalLink,
+  FileDown,
   FileText,
   FolderPlus,
   Globe,
@@ -28,6 +29,7 @@ import { formatRelativeTime } from '../../utils/format';
 import { AssetPreview } from '../common/AssetPreview';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { FormattedNoteContent, toggleChecklistLine } from '../common/FormattedNoteContent';
+import { NotesPdfExportModal } from '../common/NotesPdfExportModal';
 import { ResourcesView } from '../views/ResourcesView';
 import { TimelineView } from '../views/TimelineView';
 import { VisualLibraryView } from '../views/VisualLibraryView';
@@ -92,6 +94,7 @@ export const CategoriesSection: React.FC<{
   const [editingEntry, setEditingEntry] = useState<ResearchEntry | null>(null);
   const [deletingEntry, setDeletingEntry] = useState<ResearchEntry | null>(null);
   const [diffEntry, setDiffEntry] = useState<ResearchEntry | null>(null);
+  const [pdfExportOpen, setPdfExportOpen] = useState(false);
 
   const [highlightedEntryId, setHighlightedEntryId] = useState<string | null>(null);
   const entryRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -366,19 +369,33 @@ export const CategoriesSection: React.FC<{
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">Notes</h3>
-              <button
-                type="button"
-                data-tour="cat-notes-add"
-                onClick={() => {
-                  setEditingEntry(null);
-                  setBoxEditorOpen(true);
-                }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Note</span>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {catEntries.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPdfExportOpen(true)}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+                    title="Download notes as PDF"
+                  >
+                    <FileDown className="w-3.5 h-3.5" style={{ color: '#C89B3C' }} />
+                    <span>Download PDF</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-tour="cat-notes-add"
+                  onClick={() => {
+                    setEditingEntry(null);
+                    setBoxEditorOpen(true);
+                  }}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                  style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Note</span>
+                </button>
+              </div>
             </div>
 
             {boxEditorOpen && !editingEntry && (
@@ -782,6 +799,13 @@ export const CategoriesSection: React.FC<{
           </div>
         )}
 
+        <NotesPdfExportModal
+          open={pdfExportOpen}
+          defaultHeading={`${product.name} — ${selectedCategory.name}`}
+          defaultSideHeading={selectedCategory.description || ''}
+          entries={catEntries}
+          onClose={() => setPdfExportOpen(false)}
+        />
         <DiffCompareModal open={Boolean(diffEntry)} entry={diffEntry} onClose={() => setDiffEntry(null)} />
         <ConfirmModal
           open={Boolean(deletingEntry)}

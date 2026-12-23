@@ -4,6 +4,7 @@ import {
   BookOpen,
   Download,
   ExternalLink,
+  FileDown,
   FileText,
   Globe,
   Plus,
@@ -17,6 +18,7 @@ import { formatBytes, formatRelativeTime } from '../../utils/format';
 import { AssetPreview } from '../common/AssetPreview';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { FormattedNoteContent, toggleChecklistLine } from '../common/FormattedNoteContent';
+import { NotesPdfExportModal } from '../common/NotesPdfExportModal';
 import { DiffCompareModal } from '../product/DiffCompareModal';
 import { ResearchBoxEditor } from '../product/ResearchBoxEditor';
 
@@ -42,6 +44,7 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
   const [diffEntry, setDiffEntry] = useState<ResearchEntry | null>(null);
   const [selectedForCompare, setSelectedForCompare] = useState<string[]>([]);
   const [pairDiffOpen, setPairDiffOpen] = useState(false);
+  const [pdfExportOpen, setPdfExportOpen] = useState(false);
 
   const [previewAsset, setPreviewAsset] = useState<MediaAsset | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -194,6 +197,18 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
             >
               <ArrowLeftRight className="w-3.5 h-3.5" />
               <span>Compare (2)</span>
+            </button>
+          )}
+          {list.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setPdfExportOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl border font-semibold cursor-pointer whitespace-nowrap"
+              style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-card)' }}
+              title="Download filtered notes as PDF"
+            >
+              <FileDown className="w-3.5 h-3.5" style={{ color: '#C89B3C' }} />
+              <span>Download PDF</span>
             </button>
           )}
           <button
@@ -679,6 +694,17 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
           </div>
         </div>
       )}
+
+      <NotesPdfExportModal
+        open={pdfExportOpen}
+        defaultHeading={
+          scopedProductId
+            ? `${data.products.find((p) => p.id === scopedProductId)?.name || 'Product'} — Notes`
+            : 'Research Library Notes'
+        }
+        entries={list}
+        onClose={() => setPdfExportOpen(false)}
+      />
 
       <ConfirmModal
         open={Boolean(deletingEntry)}
