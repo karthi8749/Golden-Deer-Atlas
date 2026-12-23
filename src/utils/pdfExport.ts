@@ -320,10 +320,13 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
     }
     .doc-brand-left {
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-      gap: 2px;
+      flex-direction: row;
+      align-items: flex-end;
+      text-align: left;
+      gap: 10px;
+    }
+    .doc-brand-text {
+      padding-bottom: 6px;
     }
     .doc-brand-logo {
       width: 92px;
@@ -551,7 +554,7 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
                   ? `<img src="${logoDataUrl}" alt="Golden Deer" class="doc-brand-logo" />`
                   : ''
               }
-              <div>
+              <div class="doc-brand-text">
                 <div class="doc-brand-name">GOLDEN DEER</div>
                 <div class="doc-brand-sub">Atlas</div>
               </div>
