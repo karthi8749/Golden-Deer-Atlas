@@ -813,119 +813,191 @@ export const ResearchBoxEditor: React.FC<{
 
           {/* Directly Attached & Staged Images, PDFs & Files Inside the Note */}
           {(attachedAssets.length > 0 || pendingFiles.length > 0) && (
-            <div className="space-y-2 text-xs">
+            <div className="space-y-2.5 text-xs">
               <div className="font-medium" style={{ color: 'var(--gd-muted)' }}>
                 Attached Images &amp; Files (click to preview or download)
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {attachedAssets.map((ast) => (
-                  <div
-                    key={ast.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setPreviewTarget({ kind: 'existing', asset: ast })}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setPreviewTarget({ kind: 'existing', asset: ast });
-                      }
-                    }}
-                    className="rounded-xl border overflow-hidden flex items-center justify-between gap-2 p-2 cursor-pointer hover:opacity-90"
-                    style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
-                    title={`Preview or download ${ast.filename}`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      {ast.kind === 'image' ? (
-                        <div
-                          className="w-14 h-12 rounded-lg overflow-hidden shrink-0 border"
-                          style={{ borderColor: 'var(--gd-border)' }}
-                        >
-                          <AssetPreview asset={ast} className="w-full h-full object-cover" />
-                        </div>
-                      ) : (
-                        <div
-                          className="w-12 h-12 rounded-lg flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: 'var(--gd-card)', color: 'var(--gd-gold-strong)' }}
-                        >
-                          <FileText className="w-5 h-5" />
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <div className="font-medium truncate">{ast.title}</div>
-                        <div className="text-[11px] truncate" style={{ color: 'var(--gd-muted)' }}>
-                          {ast.filename} · {formatBytes(ast.sizeBytes)}
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setLinkedAssetIds((prev) => prev.filter((id) => id !== ast.id));
-                      }}
-                      className="p-1 opacity-60 hover:text-red-500 cursor-pointer shrink-0"
-                      title="Detach file"
-                      aria-label={`Detach ${ast.filename}`}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
 
-                {pendingFiles.map((pf) => (
-                  <div
-                    key={pf.tempId}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setPreviewTarget({ kind: 'pending', item: pf })}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setPreviewTarget({ kind: 'pending', item: pf });
-                      }
-                    }}
-                    className="rounded-xl border overflow-hidden flex items-center justify-between gap-2 p-2 cursor-pointer hover:opacity-90"
-                    style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-gold)' }}
-                    title={`Preview or download ${pf.file.name}`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      {pf.previewUrl ? (
-                        <div
-                          className="w-14 h-12 rounded-lg overflow-hidden shrink-0 border"
-                          style={{ borderColor: 'var(--gd-border)' }}
+              {/* Studora-style uncropped image previews */}
+              {(attachedAssets.some((a) => a.kind === 'image') ||
+                pendingFiles.some((pf) => Boolean(pf.previewUrl))) && (
+                <div className="flex flex-wrap items-start gap-3">
+                  {attachedAssets
+                    .filter((a) => a.kind === 'image')
+                    .map((ast) => (
+                      <div
+                        key={ast.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setPreviewTarget({ kind: 'existing', asset: ast })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setPreviewTarget({ kind: 'existing', asset: ast });
+                          }
+                        }}
+                        className="group relative w-fit max-w-full rounded-xl overflow-hidden border cursor-pointer hover:border-[#C89B3C]/60 transition-all"
+                        style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
+                        title={`Preview or download ${ast.filename}`}
+                      >
+                        <AssetPreview
+                          asset={ast}
+                          className="block max-h-36 sm:max-h-40 w-auto max-w-full object-contain group-hover:scale-[1.01] transition-transform"
+                        />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setLinkedAssetIds((prev) => prev.filter((id) => id !== ast.id));
+                          }}
+                          className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-black/65 text-white hover:bg-red-600 cursor-pointer"
+                          title="Detach image"
+                          aria-label={`Detach ${ast.filename}`}
                         >
-                          <img src={pf.previewUrl} alt={pf.title} className="w-full h-full object-cover" />
-                        </div>
-                      ) : (
-                        <div
-                          className="w-12 h-12 rounded-lg flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: 'var(--gd-card)', color: 'var(--gd-gold-strong)' }}
-                        >
-                          <FileText className="w-5 h-5" />
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <div className="font-medium truncate">{pf.title}</div>
-                        <div className="text-[11px] truncate" style={{ color: 'var(--gd-muted)' }}>
-                          {pf.file.name} · {formatBytes(pf.file.size)} · Pending save
-                        </div>
+                          <X className="w-3.5 h-3.5" />
+                        </button>
                       </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removePendingFile(pf.tempId);
-                      }}
-                      className="p-1 opacity-60 hover:text-red-500 cursor-pointer shrink-0"
-                      title="Remove staged file"
-                      aria-label={`Remove staged ${pf.file.name}`}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
+                    ))}
+
+                  {pendingFiles
+                    .filter((pf) => Boolean(pf.previewUrl))
+                    .map((pf) => (
+                      <div
+                        key={pf.tempId}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setPreviewTarget({ kind: 'pending', item: pf })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setPreviewTarget({ kind: 'pending', item: pf });
+                          }
+                        }}
+                        className="group relative w-fit max-w-full rounded-xl overflow-hidden border cursor-pointer"
+                        style={{ borderColor: 'var(--gd-gold)', backgroundColor: 'var(--gd-subtle)' }}
+                        title={`Preview or download ${pf.file.name}`}
+                      >
+                        <img
+                          src={pf.previewUrl!}
+                          alt={pf.title}
+                          className="block max-h-36 sm:max-h-40 w-auto max-w-full object-contain group-hover:scale-[1.01] transition-transform"
+                        />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removePendingFile(pf.tempId);
+                          }}
+                          className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-black/65 text-white hover:bg-red-600 cursor-pointer"
+                          title="Remove staged image"
+                          aria-label={`Remove staged ${pf.file.name}`}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              )}
+
+              {/* Non-image files (PDFs, docs, etc.) */}
+              {(attachedAssets.some((a) => a.kind !== 'image') ||
+                pendingFiles.some((pf) => !pf.previewUrl)) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {attachedAssets
+                    .filter((a) => a.kind !== 'image')
+                    .map((ast) => (
+                      <div
+                        key={ast.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setPreviewTarget({ kind: 'existing', asset: ast })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setPreviewTarget({ kind: 'existing', asset: ast });
+                          }
+                        }}
+                        className="rounded-xl border overflow-hidden flex items-center justify-between gap-2 p-2 cursor-pointer hover:opacity-90"
+                        style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-border)' }}
+                        title={`Preview or download ${ast.filename}`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className="w-12 h-12 rounded-lg flex items-center justify-center shrink-0"
+                            style={{ backgroundColor: 'var(--gd-card)', color: 'var(--gd-gold-strong)' }}
+                          >
+                            <FileText className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-medium truncate">{ast.title}</div>
+                            <div className="text-[11px] truncate" style={{ color: 'var(--gd-muted)' }}>
+                              {ast.filename} · {formatBytes(ast.sizeBytes)}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setLinkedAssetIds((prev) => prev.filter((id) => id !== ast.id));
+                          }}
+                          className="p-1 opacity-60 hover:text-red-500 cursor-pointer shrink-0"
+                          title="Detach file"
+                          aria-label={`Detach ${ast.filename}`}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+
+                  {pendingFiles
+                    .filter((pf) => !pf.previewUrl)
+                    .map((pf) => (
+                      <div
+                        key={pf.tempId}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setPreviewTarget({ kind: 'pending', item: pf })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setPreviewTarget({ kind: 'pending', item: pf });
+                          }
+                        }}
+                        className="rounded-xl border overflow-hidden flex items-center justify-between gap-2 p-2 cursor-pointer hover:opacity-90"
+                        style={{ backgroundColor: 'var(--gd-subtle)', borderColor: 'var(--gd-gold)' }}
+                        title={`Preview or download ${pf.file.name}`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className="w-12 h-12 rounded-lg flex items-center justify-center shrink-0"
+                            style={{ backgroundColor: 'var(--gd-card)', color: 'var(--gd-gold-strong)' }}
+                          >
+                            <FileText className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-medium truncate">{pf.title}</div>
+                            <div className="text-[11px] truncate" style={{ color: 'var(--gd-muted)' }}>
+                              {pf.file.name} · {formatBytes(pf.file.size)} · Pending save
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removePendingFile(pf.tempId);
+                          }}
+                          className="p-1 opacity-60 hover:text-red-500 cursor-pointer shrink-0"
+                          title="Remove staged file"
+                          aria-label={`Remove staged ${pf.file.name}`}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              )}
             </div>
           )}
 

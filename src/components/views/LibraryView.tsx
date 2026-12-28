@@ -487,7 +487,7 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
                 )}
 
                 {imageAssets.length > 0 && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <div className="flex flex-wrap items-start gap-3">
                     {imageAssets.map((ast) => (
                       <button
                         key={ast.id}
@@ -495,10 +495,13 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
                         onClick={() => handleOpenAsset(ast)}
                         aria-label={`Preview ${ast.title || ast.filename}`}
                         title={`Open ${ast.filename}`}
-                        className="rounded-xl overflow-hidden border cursor-pointer hover:opacity-90 text-left"
+                        className="group w-fit max-w-full rounded-xl overflow-hidden border cursor-pointer hover:border-[#C89B3C]/60 transition-all text-left"
                         style={{ borderColor: 'var(--gd-border)' }}
                       >
-                        <AssetPreview asset={ast} className="w-full h-24 object-cover" />
+                        <AssetPreview
+                          asset={ast}
+                          className="block max-h-44 sm:max-h-52 w-auto max-w-full object-contain group-hover:scale-[1.01] transition-transform"
+                        />
                       </button>
                     ))}
                   </div>
