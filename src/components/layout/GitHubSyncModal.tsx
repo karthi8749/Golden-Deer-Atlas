@@ -462,6 +462,7 @@ export const GitHubSyncModal: React.FC<{ open: boolean; onClose: () => void }> =
                     type="password"
                     required
                     disabled={testing}
+                    autoComplete="current-password"
                     placeholder="github_pat_..."
                     value={form.token}
                     onChange={(e) => setForm({ ...form, token: e.target.value })}

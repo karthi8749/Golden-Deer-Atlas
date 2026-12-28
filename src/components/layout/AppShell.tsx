@@ -200,13 +200,21 @@ export const AppShell: React.FC<{
                   <button
                     type="button"
                     onClick={() => handleNavClick(item.id)}
-                    className="w-full flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] transition-colors cursor-pointer"
+                    className="relative w-full flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] transition-all duration-150 cursor-pointer hover:bg-white/[0.06]"
                     style={{
                       backgroundColor: active ? 'rgba(200, 155, 60, 0.16)' : 'transparent',
                       color: active ? '#E0B85C' : '#CBD5E1',
                       fontWeight: active ? 600 : 400,
+                      boxShadow: active ? 'inset 0 0 0 1px rgba(224, 184, 92, 0.25)' : 'none',
                     }}
                   >
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full"
+                        style={{ backgroundColor: '#E0B85C' }}
+                      />
+                    )}
                     <Icon className="w-4 h-4 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </button>
@@ -414,7 +422,7 @@ export const AppShell: React.FC<{
         <button
           type="button"
           onClick={() => onOpenQuickCapture('note', currentProduct?.id, activeCategoryId)}
-          className="flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] -mt-4 rounded-2xl shadow-md cursor-pointer"
+          className="flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] -mt-4 rounded-2xl shadow-md cursor-pointer transition-transform active:scale-[0.96]"
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
           aria-label="Quick Add"
         >

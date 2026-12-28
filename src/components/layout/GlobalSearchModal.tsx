@@ -378,7 +378,7 @@ export const GlobalSearchModal: React.FC<{ open: boolean; onClose: () => void }>
         if (lower.includes(q)) return 2;
         return 3;
       };
-      const sorted = [...hits].sort((a, b) => scoreTitle(a.title) - scoreTitle(b.title));
+      const sorted = hits.toSorted((a, b) => scoreTitle(a.title) - scoreTitle(b.title));
       return { items: sorted.slice(0, MAX_RESULTS), total };
     }
 

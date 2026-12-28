@@ -9,7 +9,7 @@ export const FinancialsView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-base sm:text-lg font-semibold">Financial Analysis</h2>
+      <h2 className="text-base sm:text-lg font-semibold tracking-tight">Financial Analysis</h2>
 
       {/* Cross-Product Comparison Table */}
       {data.financialScenarios.length > 0 && (
@@ -104,19 +104,19 @@ export const FinancialsView: React.FC = () => {
                         )}
                       </td>
                       <td className="px-4 py-3">{sc.incoterm}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 gd-tabular">
                         {hasValidUnits ? formatCurrency(m.costPerUnit, sc.currency) : '—'}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 gd-tabular">
                         {formatCurrency(sc.sellingPricePerUnit, sc.currency)}
                       </td>
                       <td
-                        className="px-4 py-3 font-semibold"
+                        className="px-4 py-3 font-semibold gd-tabular"
                         style={{ color: m.grossProfit >= 0 ? 'var(--gd-success)' : 'var(--gd-danger)' }}
                       >
                         {formatCurrency(m.grossProfit, sc.currency)}
                       </td>
-                      <td className="px-4 py-3 font-semibold">{marginValue}</td>
+                      <td className="px-4 py-3 font-semibold gd-tabular">{marginValue}</td>
                     </tr>
                   );
                 })}

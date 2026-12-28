@@ -503,7 +503,12 @@ export const ResearchBoxEditor: React.FC<{
             })}
         onSubmit={handleSubmit}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
+          if (
+            e.key === 'Enter' &&
+            !e.nativeEvent.isComposing &&
+            e.keyCode !== 229 &&
+            (e.target as HTMLElement).tagName === 'INPUT'
+          ) {
             const inputType = ((e.target as HTMLInputElement).type || 'text').toLowerCase();
             if (inputType !== 'submit' && inputType !== 'button') {
               e.preventDefault();
@@ -578,7 +583,7 @@ export const ResearchBoxEditor: React.FC<{
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="p-1.5 rounded-lg cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] -mr-1.5 flex items-center justify-center rounded-lg cursor-pointer shrink-0 hover:opacity-80"
             style={{ color: 'var(--gd-muted)' }}
             aria-label="Close note editor"
           >
@@ -600,7 +605,7 @@ export const ResearchBoxEditor: React.FC<{
                 value={newLinkName}
                 onChange={(e) => setNewLinkName(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                     e.preventDefault();
                     e.stopPropagation();
                     handleAttachInlineLink();
@@ -615,7 +620,7 @@ export const ResearchBoxEditor: React.FC<{
                 value={newLinkUrl}
                 onChange={(e) => setNewLinkUrl(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                     e.preventDefault();
                     e.stopPropagation();
                     handleAttachInlineLink();

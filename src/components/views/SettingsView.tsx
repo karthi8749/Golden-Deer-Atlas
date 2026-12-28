@@ -152,7 +152,7 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
           <button
             type="button"
             onClick={exportBackupJson}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-medium cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl border font-medium cursor-pointer"
             style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
           >
             <Download className="w-4 h-4" />
@@ -160,7 +160,7 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
           </button>
 
           <label
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-medium cursor-pointer focus-within:ring-2 focus-within:ring-amber-400"
+            className="flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl border font-medium cursor-pointer focus-within:ring-2 focus-within:ring-amber-400"
             style={{ borderColor: 'var(--gd-border)', backgroundColor: 'var(--gd-subtle)' }}
           >
             <Upload className="w-4 h-4" />
@@ -171,7 +171,7 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
           <button
             type="button"
             onClick={() => setConfirmDemo(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-medium cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl border font-medium cursor-pointer"
             style={{ borderColor: 'var(--gd-gold)', color: 'var(--gd-gold-strong)' }}
           >
             <Sparkles className="w-4 h-4" />
@@ -181,7 +181,7 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
           <button
             type="button"
             onClick={() => setConfirmReset(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-medium cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl border font-medium cursor-pointer"
             style={{ borderColor: 'rgba(185,28,28,0.35)', color: 'var(--gd-danger)' }}
           >
             <RotateCcw className="w-4 h-4" />

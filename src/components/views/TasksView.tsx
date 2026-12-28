@@ -134,7 +134,7 @@ export const TasksView: React.FC = () => {
             <button
               type="button"
               onClick={() => setViewMode('list')}
-              className="px-3 py-1.5 rounded-lg cursor-pointer font-medium"
+              className="px-3.5 py-1.5 min-h-[44px] inline-flex items-center justify-center rounded-lg cursor-pointer font-medium"
               style={{
                 backgroundColor: viewMode === 'list' ? 'var(--gd-gold-soft)' : 'transparent',
                 color: viewMode === 'list' ? 'var(--gd-gold-strong)' : 'var(--gd-muted)',
@@ -145,7 +145,7 @@ export const TasksView: React.FC = () => {
             <button
               type="button"
               onClick={() => setViewMode('board')}
-              className="px-3 py-1.5 rounded-lg cursor-pointer font-medium"
+              className="px-3.5 py-1.5 min-h-[44px] inline-flex items-center justify-center rounded-lg cursor-pointer font-medium"
               style={{
                 backgroundColor: viewMode === 'board' ? 'var(--gd-gold-soft)' : 'transparent',
                 color: viewMode === 'board' ? 'var(--gd-gold-strong)' : 'var(--gd-muted)',

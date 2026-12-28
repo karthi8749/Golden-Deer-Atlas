@@ -133,7 +133,7 @@ export const ExportKnowledgeView: React.FC = () => {
             key={t}
             type="button"
             onClick={() => openEditor(undefined, t)}
-            className="px-2.5 py-1.5 rounded-full border cursor-pointer hover:opacity-80"
+            className="px-3 py-1.5 min-h-[44px] inline-flex items-center rounded-full border cursor-pointer hover:opacity-80"
             style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
           >
             + {t}

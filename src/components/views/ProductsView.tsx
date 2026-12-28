@@ -46,7 +46,7 @@ export const ProductsView: React.FC = () => {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base sm:text-lg font-semibold">My Products</h2>
+        <h2 className="text-base sm:text-lg font-semibold tracking-tight">My Products</h2>
 
         <button
           type="button"
@@ -55,7 +55,7 @@ export const ProductsView: React.FC = () => {
             setEditing(null);
             setFormOpen(true);
           }}
-          className="flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+          className="flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-transform active:scale-[0.98]"
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
         >
           <Plus className="w-4 h-4" />
@@ -248,23 +248,15 @@ export const ProductsView: React.FC = () => {
         </div>
       )}
 
-      {formOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={editing ? `Edit ${editing.name}` : 'Add New Product Workspace'}
-        >
-          <ProductFormModal
-            open={formOpen}
-            editingProduct={editing}
-            onClose={() => {
-              setFormOpen(false);
-              setEditing(null);
-            }}
-            onCreated={(p) => openProduct(p.id, 'categories')}
-          />
-        </div>
-      )}
+      <ProductFormModal
+        open={formOpen}
+        editingProduct={editing}
+        onClose={() => {
+          setFormOpen(false);
+          setEditing(null);
+        }}
+        onCreated={(p) => openProduct(p.id, 'categories')}
+      />
 
       {pdfProduct && (
         <NotesPdfExportModal

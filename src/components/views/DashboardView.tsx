@@ -220,8 +220,12 @@ export const DashboardView: React.FC<{
       {/* Continue Research Card */}
       {lastProduct && lastProductHasWork && (
         <div
-          className="rounded-2xl p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-          style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-gold)' }}
+          className="gd-card rounded-2xl p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          style={{
+            background:
+              'linear-gradient(135deg, var(--gd-card) 0%, color-mix(in srgb, var(--gd-gold-soft) 55%, var(--gd-card)) 100%)',
+            borderColor: 'color-mix(in srgb, var(--gd-gold) 65%, var(--gd-border))',
+          }}
         >
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -263,7 +267,7 @@ export const DashboardView: React.FC<{
             type="button"
             data-tour="dash-resume"
             onClick={resumeResearch}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold shrink-0 cursor-pointer whitespace-nowrap"
+            className="flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold shrink-0 cursor-pointer whitespace-nowrap transition-transform active:scale-[0.98]"
             style={{ backgroundColor: 'var(--gd-navy)', color: '#FFFFFF' }}
           >
             <span>Resume</span>
@@ -276,12 +280,12 @@ export const DashboardView: React.FC<{
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-8 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold">My Products</h2>
+            <h2 className="text-base font-semibold tracking-tight">My Products</h2>
             <button
               type="button"
               data-tour="dash-add-product"
               onClick={() => setNewProductOpen(true)}
-              className="flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-transform active:scale-[0.98]"
               style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
             >
               <Plus className="w-3.5 h-3.5" />
@@ -446,7 +450,7 @@ export const DashboardView: React.FC<{
         {/* Right Column: Recent Activity Only */}
         <div className="lg:col-span-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold">Recent Activity</h2>
+            <h2 className="text-base font-semibold tracking-tight">Recent Activity</h2>
             <button
               type="button"
               onClick={() => navigate({ section: 'timeline' })}
@@ -458,11 +462,15 @@ export const DashboardView: React.FC<{
           </div>
 
           <div
-            className="rounded-2xl p-4 border space-y-2.5"
-            style={{ backgroundColor: '#5C3F2D', borderColor: '#7A5640', color: '#FDFBF7' }}
+            className="rounded-2xl p-4 border space-y-2.5 shadow-sm"
+            style={{
+              backgroundColor: 'var(--gd-activity-bg)',
+              borderColor: 'var(--gd-activity-border)',
+              color: 'var(--gd-activity-text)',
+            }}
           >
             {data.timeline.length === 0 ? (
-              <p className="text-xs py-4 text-center" style={{ color: '#DECBB8' }}>
+              <p className="text-xs py-4 text-center" style={{ color: 'var(--gd-activity-muted)' }}>
                 No activity yet. Start by adding a product, note, or link.
               </p>
             ) : (
@@ -473,7 +481,7 @@ export const DashboardView: React.FC<{
                     <div
                       key={ev.id}
                       className={idx > 0 ? 'border-t pt-1 mt-1' : ''}
-                      style={{ borderColor: 'rgba(255, 255, 255, 0.14)' }}
+                      style={{ borderColor: 'var(--gd-activity-divider)' }}
                     >
                       <button
                         type="button"
@@ -481,18 +489,18 @@ export const DashboardView: React.FC<{
                         className="w-full text-left py-2 px-2 -mx-2 rounded-lg text-xs space-y-0.5 hover:bg-white/10 transition-colors cursor-pointer"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold" style={{ color: '#E8C36A' }}>
+                          <span className="font-semibold" style={{ color: 'var(--gd-activity-accent)' }}>
                             {ev.action}
                           </span>
-                          <span className="text-[11px]" style={{ color: '#DECBB8' }}>
+                          <span className="text-[11px]" style={{ color: 'var(--gd-activity-muted)' }}>
                             {formatRelativeTime(ev.timestamp)}
                           </span>
                         </div>
-                        <div className="font-medium truncate" style={{ color: '#FDFBF7' }}>
+                        <div className="font-medium truncate" style={{ color: 'var(--gd-activity-text)' }}>
                           {ev.title}
                         </div>
                         {prod && (
-                          <div className="text-[11px]" style={{ color: '#DECBB8' }}>
+                          <div className="text-[11px]" style={{ color: 'var(--gd-activity-muted)' }}>
                             {prod.name}
                           </div>
                         )}

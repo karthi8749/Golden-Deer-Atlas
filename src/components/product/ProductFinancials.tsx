@@ -176,7 +176,7 @@ export const ProductFinancials: React.FC<{ product?: Product }> = ({ product }) 
           type="button"
           data-tour="fin-new"
           onClick={handleNewScenario}
-          className="px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+          className="px-4 py-2 min-h-[44px] rounded-xl text-xs font-semibold cursor-pointer transition-transform active:scale-[0.98]"
           style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
         >
           + Create Cost Scenario
@@ -220,7 +220,7 @@ export const ProductFinancials: React.FC<{ product?: Product }> = ({ product }) 
               key={sc.id}
               type="button"
               onClick={() => setSelectedId(sc.id)}
-              className="px-3 py-1.5 rounded-xl border font-medium cursor-pointer max-w-full truncate"
+              className="px-3 py-1.5 min-h-[44px] rounded-xl border font-medium cursor-pointer max-w-full truncate"
               style={{
                 backgroundColor: sc.id === active.id ? 'var(--gd-gold-soft)' : 'var(--gd-card)',
                 borderColor: sc.id === active.id ? 'var(--gd-gold)' : 'var(--gd-border)',

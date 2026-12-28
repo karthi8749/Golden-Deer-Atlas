@@ -80,18 +80,18 @@ export const NotesPdfExportModal: React.FC<NotesPdfExportModalProps> = ({
 
   const handleSortOldestFirst = () => {
     setOrderedEntries(
-      [...orderedEntries].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+      orderedEntries.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt)),
     );
   };
 
   const handleSortNewestFirst = () => {
     setOrderedEntries(
-      [...orderedEntries].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      orderedEntries.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)),
     );
   };
 
   const handleReverse = () => {
-    setOrderedEntries([...orderedEntries].reverse());
+    setOrderedEntries(orderedEntries.toReversed());
   };
 
   const selectedOrderedEntries = orderedEntries.filter((e) => selectedIds.has(e.id));
@@ -150,7 +150,7 @@ export const NotesPdfExportModal: React.FC<NotesPdfExportModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close export modal"
-            className="p-1.5 rounded-lg cursor-pointer"
+            className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg cursor-pointer hover:opacity-80"
           >
             <X className="w-4 h-4" />
           </button>

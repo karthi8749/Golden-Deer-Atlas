@@ -242,7 +242,7 @@ export const CategoriesSection: React.FC<{
                     completionState: e.target.value as CategoryCompletionState,
                   })
                 }
-                className="px-2.5 py-1.5 rounded-xl border bg-transparent font-medium cursor-pointer"
+                className="px-2.5 py-1.5 min-h-[44px] rounded-xl border bg-transparent font-medium cursor-pointer"
                 style={{ borderColor: 'var(--gd-border)' }}
               >
                 <option value="not_started">Not Started</option>
@@ -257,7 +257,7 @@ export const CategoriesSection: React.FC<{
                   setNewCatDesc(selectedCategory.description);
                   setShowNewCat(true);
                 }}
-                className="p-2 rounded-xl border cursor-pointer"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl border cursor-pointer"
                 style={{ borderColor: 'var(--gd-border)' }}
                 title="Edit Category"
                 aria-label="Edit Category"
@@ -267,7 +267,7 @@ export const CategoriesSection: React.FC<{
               <button
                 type="button"
                 onClick={() => setDeletingCat(selectedCategory)}
-                className="p-2 rounded-xl border cursor-pointer hover:text-red-500"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl border cursor-pointer hover:text-red-500"
                 style={{ borderColor: 'var(--gd-border)' }}
                 title="Delete Category"
                 aria-label="Delete Category"
@@ -738,7 +738,7 @@ export const CategoriesSection: React.FC<{
                   <button
                     type="button"
                     onClick={() => setLightboxAsset(null)}
-                    className="p-1 cursor-pointer"
+                    className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg cursor-pointer hover:opacity-80"
                     aria-label="Close preview"
                   >
                     <X className="w-4 h-4" />

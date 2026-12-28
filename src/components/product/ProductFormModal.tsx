@@ -60,6 +60,18 @@ export const ProductFormModal: React.FC<{
     }
   }, [open, editingProduct]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const parseCsv = (raw: string) =>
@@ -119,19 +131,32 @@ export const ProductFormModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-[1px]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="product-form-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-[1px] gd-dialog-backdrop"
+      onClick={onClose}
+    >
       <div
-        className="w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        className="gd-dialog-panel w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
         style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+        onClick={(e) => e.stopPropagation()}
       >
         <div
           className="px-5 py-3.5 border-b flex items-center justify-between"
           style={{ borderColor: 'var(--gd-border)' }}
         >
-          <h3 className="text-sm sm:text-base font-semibold">
+          <h3 id="product-form-modal-title" className="text-sm sm:text-base font-semibold tracking-tight">
             {editingProduct ? `Edit ${editingProduct.name}` : 'Add New Product Workspace'}
           </h3>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg cursor-pointer" style={{ color: 'var(--gd-muted)' }}>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg cursor-pointer hover:opacity-80"
+            style={{ color: 'var(--gd-muted)' }}
+          >
             <X className="w-4 h-4" />
           </button>
         </div>

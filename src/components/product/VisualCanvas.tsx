@@ -51,7 +51,7 @@ type PendingCanvasDelete =
 const NODE_BADGE: Record<CanvasNodeType, { label: string; border: string; bg: string; color: string }> = {
   box: { label: 'Note', border: '#C89B3C', bg: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' },
   note: { label: 'Note', border: 'var(--gd-border)', bg: 'var(--gd-subtle)', color: 'var(--gd-muted)' },
-  link: { label: 'Link', border: '#2563EB', bg: 'rgba(37,99,235,0.12)', color: '#2563EB' },
+  link: { label: 'Link', border: 'var(--gd-link)', bg: 'rgba(59,130,246,0.14)', color: 'var(--gd-link)' },
   image: { label: 'Image', border: '#7A5640', bg: 'var(--gd-brown-soft)', color: 'var(--gd-brown)' },
   question: { label: 'Question', border: '#D97706', bg: 'rgba(217,119,6,0.12)', color: '#D97706' },
   decision: { label: 'Decision', border: '#15803D', bg: 'rgba(21,128,61,0.13)', color: 'var(--gd-success)' },
@@ -1339,12 +1339,12 @@ export const VisualCanvas: React.FC<{
       className={fullscreen ? 'fixed inset-0 z-50 flex flex-col p-2.5 sm:p-4 gap-2.5' : 'space-y-2.5'}
       style={fullscreen ? { backgroundColor: 'var(--gd-bg)' } : undefined}
     >
-      {/* Clean Multi-Row Wrap on Mobile, 1 Row on Wide Screens — Zero Sideways Swipe */}
+      {/* Single-row horizontal scroll on Mobile, clean wrap on Desktop */}
       <div
-        className="rounded-2xl px-2.5 py-2 border flex flex-wrap items-center justify-between gap-1.5 text-xs shrink-0"
+        className="rounded-2xl px-2.5 py-2 border flex flex-nowrap md:flex-wrap items-center justify-between gap-2 text-xs shrink-0 overflow-x-auto md:overflow-visible gd-scroll-contain"
         style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
       >
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-nowrap md:flex-wrap items-center gap-1.5 shrink-0 md:shrink">
           <button
             type="button"
             onClick={() => selectTool('move')}
@@ -1391,7 +1391,7 @@ export const VisualCanvas: React.FC<{
           </div>
 
           {(tool === 'draw' || tool === 'arrow') && (
-            <div className="flex items-center gap-1 px-1 shrink-0">
+            <div className="flex items-center gap-0.5 px-1 shrink-0">
               {PEN_COLORS.map((c) => (
                 <button
                   key={c.hex}
@@ -1399,13 +1399,17 @@ export const VisualCanvas: React.FC<{
                   onClick={() => setPenColor(c.hex)}
                   title={c.name}
                   aria-label={`Pen color ${c.name}`}
-                  className="w-4 h-4 rounded-full cursor-pointer shrink-0"
-                  style={{
-                    backgroundColor: c.hex,
-                    outline: penColor === c.hex ? '2px solid var(--gd-text)' : 'none',
-                    outlineOffset: '1.5px',
-                  }}
-                />
+                  className="min-w-[44px] min-h-[44px] md:min-w-[32px] md:min-h-[32px] flex items-center justify-center rounded-lg cursor-pointer shrink-0"
+                >
+                  <span
+                    className="w-4 h-4 rounded-full block"
+                    style={{
+                      backgroundColor: c.hex,
+                      outline: penColor === c.hex ? '2px solid var(--gd-text)' : 'none',
+                      outlineOffset: '1.5px',
+                    }}
+                  />
+                </button>
               ))}
             </div>
           )}
@@ -1516,7 +1520,7 @@ export const VisualCanvas: React.FC<{
         </div>
 
         {/* Undo/Redo, Export PNG, Zoom & Fullscreen */}
-        <div className="flex flex-wrap items-center gap-1 shrink-0">
+        <div className="flex flex-nowrap md:flex-wrap items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={handleUndo}
@@ -2148,7 +2152,7 @@ export const VisualCanvas: React.FC<{
                           onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => e.stopPropagation()}
                           className="inline-flex items-center gap-1 text-[11px] underline min-w-0"
-                          style={{ color: '#2563EB' }}
+                          style={{ color: 'var(--gd-link)' }}
                         >
                           <ExternalLink className="w-3 h-3 shrink-0" />
                           <span className="truncate">{linkedLink.domain || linkedLink.url}</span>
@@ -2279,7 +2283,7 @@ export const VisualCanvas: React.FC<{
                       value={lineDraft}
                       onChange={(e) => setLineDraft(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                           e.preventDefault();
                           commitLineEdit(item.kind, item.id);
                         } else if (e.key === 'Escape') {
@@ -2435,7 +2439,7 @@ export const VisualCanvas: React.FC<{
               <button
                 type="button"
                 onClick={closeLinkModal}
-                className="p-1 cursor-pointer"
+                className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg cursor-pointer hover:opacity-80"
                 aria-label="Close modal"
               >
                 <X className="w-4 h-4" />
@@ -2524,7 +2528,7 @@ export const VisualCanvas: React.FC<{
                 <button
                   type="button"
                   onClick={() => setLightboxAsset(null)}
-                  className="p-1 cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg cursor-pointer hover:opacity-80"
                   aria-label="Close preview"
                 >
                   <X className="w-4 h-4" />
@@ -2611,7 +2615,7 @@ export const VisualCanvas: React.FC<{
                   setPinSearch('');
                 }}
                 aria-label="Close"
-                className="p-1.5 rounded-lg cursor-pointer"
+                className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg cursor-pointer hover:opacity-80"
               >
                 <X className="w-4 h-4" />
               </button>
