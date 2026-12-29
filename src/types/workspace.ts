@@ -97,6 +97,13 @@ export interface ResearchEntry {
   linkedResourceIds: string[];
   linkedAssetIds: string[];
   revisions: EntryRevision[];
+  sourceDate?: string;
+  staleAfterDays?: number;
+  lastVerifiedAt?: string;
+  claimKey?: string;
+  archivedByConflict?: boolean;
+  archivedReason?: string;
+  dependsOnEntryIds?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -127,6 +134,10 @@ export interface CanvasNode {
   linkedAssetId?: string;
   linkedContactId?: string;
   customFields: CustomField[];
+  sourceDate?: string;
+  staleAfterDays?: number;
+  lastVerifiedAt?: string;
+  claimKey?: string;
   updatedAt: string;
 }
 
@@ -172,10 +183,14 @@ export interface SavedResource {
   domain: string;
   sourceType: string;
   takeaway: string;
+  summary?: string;
   productId?: string;
   categoryId?: string;
   tags: string[];
   reviewed: boolean;
+  sourceDate?: string;
+  staleAfterDays?: number;
+  lastVerifiedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -306,6 +321,13 @@ export interface WorkspaceResumeState {
   lastVisitedAt?: string;
 }
 
+export interface StaleDefaultsConfig {
+  quoteDays: number;
+  freightDays: number;
+  policyDays: number;
+  generalDays: number;
+}
+
 export interface WorkspaceSettings {
   theme: 'light' | 'dark';
   businessName: string;
@@ -313,12 +335,14 @@ export interface WorkspaceSettings {
   defaultCurrency: string;
   sidebarCollapsed: boolean;
   demoBannerDismissed?: boolean;
+  staleDefaults?: StaleDefaultsConfig;
 }
 
 export interface WorkspaceData {
   schemaVersion: number;
   updatedAt: string;
   deletedIds: Record<string, string>; // id -> deletedAt ISO string for safe two-way sync!
+  dismissedConflictKeys?: string[];
   products: Product[];
   stages: ResearchStage[];
   categories: ResearchCategory[];

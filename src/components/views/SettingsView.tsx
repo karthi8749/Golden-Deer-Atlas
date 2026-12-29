@@ -9,6 +9,12 @@ import {
   Upload,
 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import {
+  AiProvider,
+  loadLocalAiConfig,
+  saveLocalAiConfig,
+} from '../../utils/aiConfig';
+import { DEFAULT_STALE_CONFIG, resolveStaleDefaults } from '../../utils/researchIntel';
 import { BrandLogo } from '../common/BrandLogo';
 import { ConfirmModal } from '../common/ConfirmModal';
 
@@ -27,6 +33,18 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
 
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmDemo, setConfirmDemo] = useState(false);
+  const [aiCfg, setAiCfg] = useState(() => loadLocalAiConfig());
+  const staleDefaults = resolveStaleDefaults(data.settings.staleDefaults);
+
+  const handleSaveAi = () => {
+    saveLocalAiConfig(aiCfg);
+    notify(
+      aiCfg.provider === 'none'
+        ? 'AI extraction disabled (offline extractor remains active).'
+        : `Saved ${aiCfg.provider === 'openai' ? 'OpenAI' : 'Gemini'} key on this device only.`,
+      'success',
+    );
+  };
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target;
@@ -138,6 +156,103 @@ export const SettingsView: React.FC<{ onOpenSync: () => void }> = ({ onOpenSync 
           >
             <CloudUpload className="w-4 h-4" />
             <span>Open GitHub Sync Controls</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Research Intelligence: Stale Windows & Optional Local-Only AI */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div
+          className="rounded-2xl p-5 border space-y-3"
+          style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+        >
+          <h3 className="text-sm font-semibold">Outdated Assumption Alerts (Days)</h3>
+          <p style={{ color: 'var(--gd-muted)' }}>
+            Flag notes, sources, and canvas cards for re-verification once they pass these age limits.
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            {(
+              [
+                ['quoteDays', 'Supplier Quotes'],
+                ['freightDays', 'Freight Rates'],
+                ['policyDays', 'Duty / Policy'],
+                ['generalDays', 'General Notes'],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key} className="space-y-1 block">
+                <span style={{ color: 'var(--gd-muted)' }}>{label}</span>
+                <input
+                  type="number"
+                  min={1}
+                  value={staleDefaults[key] ?? DEFAULT_STALE_CONFIG[key]}
+                  onChange={(e) => {
+                    const num = Math.max(1, Number(e.target.value) || DEFAULT_STALE_CONFIG[key]);
+                    updateSettings({
+                      staleDefaults: { ...staleDefaults, [key]: num },
+                    });
+                  }}
+                  className="w-full px-3 py-1.5 rounded-xl border bg-transparent"
+                  style={{ borderColor: 'var(--gd-border)' }}
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div
+          className="rounded-2xl p-5 border space-y-3"
+          style={{ backgroundColor: 'var(--gd-card)', borderColor: 'var(--gd-border)' }}
+        >
+          <h3 className="text-sm font-semibold">Auto-Research Assistant AI (Optional)</h3>
+          <p style={{ color: 'var(--gd-muted)' }}>
+            Offline heuristic extraction always works free. Add your own key for deeper AI summaries — stored <strong>only on this device</strong> (never synced to GitHub).
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <label className="space-y-1 block">
+              <span style={{ color: 'var(--gd-muted)' }}>Provider</span>
+              <select
+                value={aiCfg.provider}
+                onChange={(e) => setAiCfg({ ...aiCfg, provider: e.target.value as AiProvider })}
+                className="w-full px-3 py-1.5 rounded-xl border bg-transparent"
+                style={{ borderColor: 'var(--gd-border)' }}
+              >
+                <option value="none">Offline Only (Free)</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="openai">OpenAI</option>
+              </select>
+            </label>
+            <label className="space-y-1 block">
+              <span style={{ color: 'var(--gd-muted)' }}>Model (optional)</span>
+              <input
+                type="text"
+                value={aiCfg.model}
+                placeholder={aiCfg.provider === 'openai' ? 'gpt-4o-mini' : 'gemini-2.0-flash'}
+                onChange={(e) => setAiCfg({ ...aiCfg, model: e.target.value })}
+                className="w-full px-3 py-1.5 rounded-xl border bg-transparent"
+                style={{ borderColor: 'var(--gd-border)' }}
+              />
+            </label>
+          </div>
+          {aiCfg.provider !== 'none' && (
+            <label className="space-y-1 block">
+              <span style={{ color: 'var(--gd-muted)' }}>API Key (local only)</span>
+              <input
+                type="password"
+                value={aiCfg.apiKey}
+                placeholder={aiCfg.provider === 'openai' ? 'sk-...' : 'AIza...'}
+                onChange={(e) => setAiCfg({ ...aiCfg, apiKey: e.target.value })}
+                className="w-full px-3 py-1.5 rounded-xl border bg-transparent"
+                style={{ borderColor: 'var(--gd-border)' }}
+              />
+            </label>
+          )}
+          <button
+            type="button"
+            onClick={handleSaveAi}
+            className="px-4 py-2 rounded-xl font-semibold cursor-pointer"
+            style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+          >
+            Save AI Preference
           </button>
         </div>
       </div>

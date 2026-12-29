@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Check,
+  Clock,
   Download,
   Eraser,
   ExternalLink,
   FileText,
+  GitBranch,
   Image as ImageIcon,
   Link2,
   Maximize2,
@@ -17,6 +19,7 @@ import {
   Plus,
   Redo2,
   Search,
+  Sparkles,
   StickyNote,
   Trash2,
   Undo2,
@@ -37,8 +40,15 @@ import {
   ResearchEntry,
 } from '../../types/workspace';
 import { createId } from '../../utils/id';
+import {
+  buildCitationTrail,
+  evaluateStaleness,
+} from '../../utils/researchIntel';
 import { AssetPreview } from '../common/AssetPreview';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { CitationTrailPanel } from './CitationTrailPanel';
+import { ConflictAlertsBar } from './ConflictAlertsBar';
+import { ResearchAssistantModal } from './ResearchAssistantModal';
 
 type ToolMode = 'move' | 'draw' | 'arrow' | 'erase' | 'connect';
 
@@ -165,6 +175,33 @@ export const VisualCanvas: React.FC<{
 
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [pinSearch, setPinSearch] = useState('');
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [showTrail, setShowTrail] = useState(false);
+
+  const activeTrail = useMemo(
+    () => (showTrail && selectedId ? buildCitationTrail(selectedId, data, product.id) : null),
+    [data, product.id, selectedId, showTrail],
+  );
+
+  const activeTrailStaleness = useMemo(
+    () =>
+      activeTrail ? evaluateStaleness(activeTrail.node, data.settings.staleDefaults) : null,
+    [activeTrail, data.settings.staleDefaults],
+  );
+
+  const focusNodeOnCanvas = (nodeId: string) => {
+    const target = nodes.find((n) => n.id === nodeId);
+    if (!target) return;
+    setSelectedId(nodeId);
+    setShowTrail(true);
+    const rect = boardRef.current?.getBoundingClientRect();
+    const w = rect?.width || 800;
+    const h = rect?.height || 500;
+    setPan({
+      x: Math.round(w / 2 - (target.x + CARD_W / 2) * zoom),
+      y: Math.round(h / 2 - (target.y + CARD_MIN_H / 2) * zoom),
+    });
+  };
 
   const [pendingDelete, setPendingDelete] = useState<PendingCanvasDelete | null>(null);
 
@@ -1339,6 +1376,9 @@ export const VisualCanvas: React.FC<{
       className={fullscreen ? 'fixed inset-0 z-50 flex flex-col p-2.5 sm:p-4 gap-2.5' : 'space-y-2.5'}
       style={fullscreen ? { backgroundColor: 'var(--gd-bg)' } : undefined}
     >
+      {(fullscreen || Boolean(categoryId)) && (
+        <ConflictAlertsBar productId={product.id} compact />
+      )}
       {/* Single-row horizontal scroll on Mobile, clean wrap on Desktop */}
       <div
         className="rounded-2xl px-2.5 py-2 border flex flex-nowrap md:flex-wrap items-center justify-between gap-2 text-xs shrink-0 overflow-x-auto md:overflow-visible gd-scroll-contain"
@@ -1470,6 +1510,38 @@ export const VisualCanvas: React.FC<{
             <Pin className="w-3.5 h-3.5" />
             <span>Pin Note</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setAssistantOpen(true)}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            style={{
+              borderColor: 'var(--gd-gold)',
+              backgroundColor: 'var(--gd-gold-soft)',
+              color: 'var(--gd-gold-strong)',
+            }}
+            title="Clip web text/URL, summarize & drop linked cards onto canvas"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Clip &amp; Drop</span>
+          </button>
+
+          {selectedId && (
+            <button
+              type="button"
+              onClick={() => setShowTrail((prev) => !prev)}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border font-semibold cursor-pointer whitespace-nowrap shrink-0"
+              style={{
+                borderColor: showTrail ? 'var(--gd-gold)' : 'var(--gd-border)',
+                backgroundColor: showTrail ? 'var(--gd-navy)' : 'transparent',
+                color: showTrail ? '#FFFFFF' : 'var(--gd-text)',
+              }}
+              title="Inspect citation sources, backlinks & downstream impact"
+            >
+              <GitBranch className="w-3.5 h-3.5" />
+              <span>Trail</span>
+            </button>
+          )}
 
           <div data-tour="canvas-media" className="flex items-center gap-1.5 shrink-0">
             <button
@@ -1691,6 +1763,9 @@ export const VisualCanvas: React.FC<{
               const c2x = x2 - (x2 - x1) * 0.4;
               const lineKey = `edge:${edge.id}`;
               const isHighlighted = hoveredLineKey === lineKey || editingLineKey === lineKey;
+              const isImpactEdge = Boolean(activeTrail?.downstreamEdgeIds.has(edge.id));
+              const isContradict = /contradict/i.test(edge.label || '');
+              const edgeColor = isContradict ? '#DC2626' : isImpactEdge ? '#E0B85C' : '#C89B3C';
 
               return (
                 <g
@@ -1724,12 +1799,12 @@ export const VisualCanvas: React.FC<{
                 >
                   <path
                     d={`M ${x1} ${y1} C ${c1x} ${y1}, ${c2x} ${y2}, ${x2} ${y2}`}
-                    stroke="#C89B3C"
-                    strokeWidth={isHighlighted ? '3.5' : '2.5'}
-                    strokeDasharray={edge.style === 'dashed' ? '6 4' : undefined}
+                    stroke={edgeColor}
+                    strokeWidth={isHighlighted || isImpactEdge ? '4' : '2.5'}
+                    strokeDasharray={edge.style === 'dashed' || isContradict ? '6 4' : undefined}
                     fill="none"
                     pointerEvents="none"
-                    markerEnd="url(#gd-arrow-C89B3C)"
+                    markerEnd={isContradict ? 'url(#gd-arrow-DC2626)' : 'url(#gd-arrow-C89B3C)'}
                   />
                   <path
                     d={`M ${x1} ${y1} C ${c1x} ${y1}, ${c2x} ${y2}, ${x2} ${y2}`}
@@ -1894,6 +1969,11 @@ export const VisualCanvas: React.FC<{
             const linkedLink = node.linkedResourceId
               ? data.resources.find((r) => r.id === node.linkedResourceId)
               : undefined;
+            const isDownstreamImpact = Boolean(activeTrail?.downstreamNodeIds.has(node.id));
+            const nodeStaleness =
+              node.type !== 'frame' && node.type !== 'image'
+                ? evaluateStaleness(node, data.settings.staleDefaults)
+                : null;
 
             return (
               <div
@@ -1924,10 +2004,20 @@ export const VisualCanvas: React.FC<{
                   top: pos.y,
                   width: CARD_W,
                   minHeight: CARD_MIN_H,
-                  zIndex: isEditing ? 35 : isSelected ? 25 : 10,
+                  zIndex: isEditing ? 35 : isSelected ? 25 : isDownstreamImpact ? 20 : 10,
                   backgroundColor: 'var(--gd-card)',
-                  borderColor: isSelected ? '#C89B3C' : meta.border,
-                  boxShadow: isSelected ? '0 0 0 2px rgba(200,155,60,0.35)' : undefined,
+                  borderColor: isSelected
+                    ? '#C89B3C'
+                    : isDownstreamImpact
+                      ? '#E0B85C'
+                      : nodeStaleness?.isStale
+                        ? 'rgba(217,119,6,0.65)'
+                        : meta.border,
+                  boxShadow: isSelected
+                    ? '0 0 0 2px rgba(200,155,60,0.35)'
+                    : isDownstreamImpact
+                      ? '0 0 0 3px rgba(224,184,92,0.45)'
+                      : undefined,
                   cursor:
                     tool === 'erase'
                       ? 'pointer'
@@ -1986,12 +2076,32 @@ export const VisualCanvas: React.FC<{
                       <option value="image">Image</option>
                     </select>
                   ) : (
-                    <span
-                      className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
-                      style={{ backgroundColor: meta.bg, color: meta.color }}
-                    >
-                      {meta.label}
-                    </span>
+                    <div className="flex items-center gap-1 min-w-0">
+                      <span
+                        className="px-2 py-0.5 rounded-md text-[10px] font-semibold"
+                        style={{ backgroundColor: meta.bg, color: meta.color }}
+                      >
+                        {meta.label}
+                      </span>
+                      {nodeStaleness?.isStale && (
+                        <span
+                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-semibold"
+                          style={{ backgroundColor: 'rgba(217,119,6,0.16)', color: '#D97706' }}
+                          title={nodeStaleness.label}
+                        >
+                          <Clock className="w-2.5 h-2.5" />
+                          {nodeStaleness.ageDays}d
+                        </span>
+                      )}
+                      {isDownstreamImpact && (
+                        <span
+                          className="px-1.5 py-0.5 rounded-md text-[9px] font-semibold"
+                          style={{ backgroundColor: 'var(--gd-gold-soft)', color: 'var(--gd-gold-strong)' }}
+                        >
+                          Impact
+                        </span>
+                      )}
+                    </div>
                   )}
 
                   {isSelected && (
@@ -2699,6 +2809,29 @@ export const VisualCanvas: React.FC<{
           </div>
         </div>
       )}
+
+      {/* Floating Citation Trail & Impact Panel */}
+      {showTrail && activeTrail && activeTrailStaleness && (
+        <div
+          className="fixed bottom-4 right-4 z-40"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <CitationTrailPanel
+            trail={activeTrail}
+            staleness={activeTrailStaleness}
+            onFocusNode={focusNodeOnCanvas}
+            onClose={() => setShowTrail(false)}
+          />
+        </div>
+      )}
+
+      {/* Auto-Research Clipper Modal */}
+      <ResearchAssistantModal
+        open={assistantOpen}
+        product={product}
+        categoryId={categoryId}
+        onClose={() => setAssistantOpen(false)}
+      />
 
       {/* Confirmation Modal for Deleting Cards, Lines, or Pen Drawings */}
       <ConfirmModal

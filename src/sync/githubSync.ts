@@ -425,6 +425,7 @@ export function mergeWorkspaceData(localInput: WorkspaceData, remoteInput: Works
           businessName: remote.settings.businessName || local.settings.businessName,
           ownerNote: remote.settings.ownerNote ?? local.settings.ownerNote,
           defaultCurrency: remote.settings.defaultCurrency || local.settings.defaultCurrency,
+          ...(remote.settings.staleDefaults ? { staleDefaults: remote.settings.staleDefaults } : {}),
         }
       : local.settings),
     // Keep device-local UI preferences intact
@@ -433,10 +434,15 @@ export function mergeWorkspaceData(localInput: WorkspaceData, remoteInput: Works
     demoBannerDismissed: local.settings.demoBannerDismissed,
   };
 
+  const mergedDismissedConflicts = Array.from(
+    new Set([...(local.dismissedConflictKeys || []), ...(remote.dismissedConflictKeys || [])]),
+  );
+
   return {
     schemaVersion: Math.max(local.schemaVersion || 1, remote.schemaVersion || 1),
     updatedAt: new Date().toISOString(),
     deletedIds: mergedDeleted,
+    dismissedConflictKeys: mergedDismissedConflicts,
     products,
     stages,
     categories,

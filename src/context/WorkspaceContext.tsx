@@ -574,12 +574,43 @@ interface WorkspaceContextValue {
     url: string;
     sourceType?: string;
     takeaway?: string;
+    summary?: string;
+    sourceDate?: string;
+    staleAfterDays?: number;
     productId?: string;
     categoryId?: string;
     tags?: string[];
   }) => SavedResource;
   updateResource: (id: string, patch: Partial<SavedResource>) => void;
   deleteResource: (id: string) => void;
+
+  // Research Intelligence (Conflicts, Staleness & Auto-Clipping)
+  dismissConflict: (conflictId: string) => void;
+  resetDismissedConflicts: () => void;
+  resolveConflictKeepNew: (olderEntryId: string, newerEntryId: string, label: string) => void;
+  markEntryVerified: (id: string) => void;
+  markResourceVerified: (id: string) => void;
+  markCanvasNodeVerified: (id: string) => void;
+  dropResearchClippingToCanvas: (payload: {
+    productId: string;
+    categoryId?: string;
+    url: string;
+    title: string;
+    summary: string;
+    sourceDate: string;
+    tags: string[];
+    customFields: ResearchEntry['customFields'];
+    cards: Array<{
+      type: 'finding' | 'question' | 'box' | 'decision';
+      title: string;
+      body: string;
+      claimKey?: string;
+    }>;
+    edges: Array<{
+      targetNodeId: string;
+      label: string;
+    }>;
+  }) => { resource: SavedResource; entry: ResearchEntry; createdNodeCount: number };
 
   // Media Assets (Images & Documents)
   uploadAsset: (
@@ -987,6 +1018,296 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     pendingBlobUrlRef.current.set(assetId, promise);
     return promise;
   }, []);
+
+  const dismissConflict = useCallback(
+    (conflictId: string) => {
+      commitData((prev) => {
+        const existing = prev.dismissedConflictKeys || [];
+        if (existing.includes(conflictId)) return prev;
+        return { ...prev, dismissedConflictKeys: [...existing, conflictId] };
+      });
+      notify('Kept both notes with context (conflict muted).', 'info');
+    },
+    [commitData, notify],
+  );
+
+  const resetDismissedConflicts = useCallback(() => {
+    commitData((prev) => ({ ...prev, dismissedConflictKeys: [] }));
+    notify('Muted conflicts restored.', 'info');
+  }, [commitData, notify]);
+
+  const resolveConflictKeepNew = useCallback(
+    (olderEntryId: string, newerEntryId: string, label: string) => {
+      const now = nowIso();
+      commitData((prev) => {
+        const older = prev.entries.find((e) => e.id === olderEntryId);
+        const newer = prev.entries.find((e) => e.id === newerEntryId);
+        if (!older || !newer) return prev;
+        const snapshot = {
+          id: createId('rev'),
+          savedAt: now,
+          title: older.title,
+          content: older.content,
+          decisionRationale: older.decisionRationale,
+          customFields: older.customFields,
+          changeSummary: `Archived after conflict on ${label} — superseded by "${newer.title}"`,
+        };
+        return {
+          ...prev,
+          entries: prev.entries.map((e) =>
+            e.id === olderEntryId
+              ? {
+                  ...e,
+                  archivedByConflict: true,
+                  archivedReason: `Superseded by "${newer.title}" (${label})`,
+                  revisions: [...(e.revisions || []), snapshot],
+                  updatedAt: now,
+                }
+              : e,
+          ),
+          timeline: appendTimeline(prev, {
+            productId: older.productId,
+            categoryId: older.categoryId,
+            entityType: 'entry',
+            entityId: older.id,
+            action: 'resolved_conflict',
+            title: `Resolved conflict on ${label}`,
+            detail: `Archived "${older.title}" and kept "${newer.title}"`,
+          }),
+        };
+      });
+      notify(`Kept newer "${label}" value & archived older note.`, 'success');
+    },
+    [commitData, notify],
+  );
+
+  const markEntryVerified = useCallback(
+    (id: string) => {
+      const now = nowIso();
+      commitData((prev) => ({
+        ...prev,
+        entries: prev.entries.map((e) =>
+          e.id === id ? { ...e, lastVerifiedAt: now, updatedAt: now } : e,
+        ),
+      }));
+      notify('Note marked as freshly verified.', 'success');
+    },
+    [commitData, notify],
+  );
+
+  const markResourceVerified = useCallback(
+    (id: string) => {
+      const now = nowIso();
+      commitData((prev) => ({
+        ...prev,
+        resources: prev.resources.map((r) =>
+          r.id === id ? { ...r, lastVerifiedAt: now, reviewed: true, updatedAt: now } : r,
+        ),
+      }));
+      notify('Source link marked as verified.', 'success');
+    },
+    [commitData, notify],
+  );
+
+  const markCanvasNodeVerified = useCallback(
+    (id: string) => {
+      const now = nowIso();
+      commitData((prev) => {
+        const target = prev.canvasNodes.find((n) => n.id === id);
+        if (!target) return prev;
+        return {
+          ...prev,
+          canvasNodes: prev.canvasNodes.map((n) =>
+            n.id === id ? { ...n, lastVerifiedAt: now, updatedAt: now } : n,
+          ),
+          entries: target.linkedEntryId
+            ? prev.entries.map((e) =>
+                e.id === target.linkedEntryId ? { ...e, lastVerifiedAt: now, updatedAt: now } : e,
+              )
+            : prev.entries,
+          resources: target.linkedResourceId
+            ? prev.resources.map((r) =>
+                r.id === target.linkedResourceId ? { ...r, lastVerifiedAt: now, reviewed: true, updatedAt: now } : r,
+              )
+            : prev.resources,
+        };
+      });
+      notify('Card marked as verified.', 'success');
+    },
+    [commitData, notify],
+  );
+
+  const dropResearchClippingToCanvas = useCallback(
+    (payload: {
+      productId: string;
+      categoryId?: string;
+      url: string;
+      title: string;
+      summary: string;
+      sourceDate: string;
+      tags: string[];
+      customFields: ResearchEntry['customFields'];
+      cards: Array<{
+        type: 'finding' | 'question' | 'box' | 'decision';
+        title: string;
+        body: string;
+        claimKey?: string;
+      }>;
+      edges: Array<{
+        targetNodeId: string;
+        label: string;
+      }>;
+    }) => {
+      const now = nowIso();
+      const cleanUrl = payload.url.trim() ? normalizeUrl(payload.url.trim()) : '';
+      const domain = cleanUrl ? extractDomain(cleanUrl) : 'clipboard';
+
+      const resource: SavedResource = {
+        id: createId('res'),
+        title: payload.title.trim() || 'Research Clipping',
+        url: cleanUrl,
+        domain,
+        sourceType: cleanUrl ? 'Web Clipping' : 'Research Clipping',
+        takeaway: payload.summary.trim(),
+        summary: payload.summary.trim(),
+        sourceDate: payload.sourceDate,
+        lastVerifiedAt: now,
+        productId: payload.productId,
+        categoryId: payload.categoryId,
+        tags: payload.tags,
+        reviewed: true,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      const entryBody = [
+        payload.summary.trim(),
+        ...payload.cards.map((c) => `\n**${c.title}**\n${c.body}`),
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const entry: ResearchEntry = {
+        id: createId('ent'),
+        productId: payload.productId,
+        categoryId: payload.categoryId,
+        title: payload.title.trim() || 'Research Clipping',
+        entryType: 'finding',
+        content: entryBody,
+        customFields: payload.customFields,
+        tags: payload.tags,
+        linkedResourceIds: [resource.id],
+        linkedAssetIds: [],
+        revisions: [],
+        sourceDate: payload.sourceDate,
+        lastVerifiedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      let createdNodeCount = 0;
+
+      commitData((prev) => {
+        const existingNodes = prev.canvasNodes.filter(
+          (n) => n.productId === payload.productId && (!payload.categoryId || n.categoryId === payload.categoryId),
+        );
+        const maxY = existingNodes.reduce((acc, n) => Math.max(acc, n.y), -180);
+        const baseX = 40;
+        const baseY = maxY + 210;
+
+        const sourceNode: CanvasNode = {
+          id: createId('node'),
+          productId: payload.productId,
+          categoryId: payload.categoryId,
+          type: 'link',
+          title: resource.title,
+          body: resource.summary || (cleanUrl ? cleanUrl : 'Web clipping source'),
+          x: baseX,
+          y: baseY,
+          linkedResourceId: resource.id,
+          linkedEntryId: entry.id,
+          customFields: payload.customFields,
+          sourceDate: payload.sourceDate,
+          lastVerifiedAt: now,
+          updatedAt: now,
+        };
+
+        const newNodes: CanvasNode[] = [sourceNode];
+        const newEdges: CanvasEdge[] = [];
+
+        payload.cards.forEach((card, idx) => {
+          const cn: CanvasNode = {
+            id: createId('node'),
+            productId: payload.productId,
+            categoryId: payload.categoryId,
+            type: card.type === 'finding' ? 'box' : card.type,
+            title: card.title,
+            body: card.body,
+            x: baseX + 290 * ((idx % 3) + 1),
+            y: baseY + Math.floor(idx / 3) * 180,
+            linkedResourceId: resource.id,
+            linkedEntryId: entry.id,
+            customFields: idx === 0 ? payload.customFields : [],
+            sourceDate: payload.sourceDate,
+            lastVerifiedAt: now,
+            ...(card.claimKey ? { claimKey: card.claimKey } : {}),
+            updatedAt: now,
+          };
+          newNodes.push(cn);
+          newEdges.push({
+            id: createId('edge'),
+            productId: payload.productId,
+            categoryId: payload.categoryId,
+            fromNodeId: sourceNode.id,
+            toNodeId: cn.id,
+            label: card.type === 'question' ? 'raises question' : 'source',
+            style: card.type === 'question' ? 'dashed' : 'solid',
+            updatedAt: now,
+          });
+        });
+
+        for (const se of payload.edges) {
+          const anchor = newNodes[1] || sourceNode;
+          newEdges.push({
+            id: createId('edge'),
+            productId: payload.productId,
+            categoryId: payload.categoryId,
+            fromNodeId: anchor.id,
+            toNodeId: se.targetNodeId,
+            label: se.label,
+            style: se.label === 'contradicts' ? 'dashed' : 'solid',
+            updatedAt: now,
+          });
+        }
+
+        createdNodeCount = newNodes.length;
+
+        return {
+          ...prev,
+          resources: [resource, ...prev.resources],
+          entries: [entry, ...prev.entries],
+          canvasNodes: [...prev.canvasNodes, ...newNodes],
+          canvasEdges: [...prev.canvasEdges, ...newEdges],
+          products: prev.products.map((p) =>
+            p.id === payload.productId ? { ...p, updatedAt: now } : p,
+          ),
+          timeline: appendTimeline(prev, {
+            productId: payload.productId,
+            categoryId: payload.categoryId,
+            entityType: 'resource',
+            entityId: resource.id,
+            action: 'clipped_to_canvas',
+            title: `Clipped "${resource.title}" to Canvas`,
+            detail: `${newNodes.length} linked cards & ${newEdges.length} connections created`,
+          }),
+        };
+      });
+
+      notify(`Dropped "${resource.title}" as linked cards onto Visual Canvas!`, 'success');
+      return { resource, entry, createdNodeCount };
+    },
+    [commitData, notify],
+  );
 
   const uploadAsset = useCallback(
     async (
@@ -1581,6 +1902,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       url: string;
       sourceType?: string;
       takeaway?: string;
+      summary?: string;
+      sourceDate?: string;
+      staleAfterDays?: number;
       productId?: string;
       categoryId?: string;
       tags?: string[];
@@ -1599,6 +1923,9 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         domain,
         sourceType: input.sourceType?.trim() || 'Website',
         takeaway: input.takeaway?.trim() || '',
+        ...(input.summary?.trim() ? { summary: input.summary.trim() } : {}),
+        ...(input.sourceDate ? { sourceDate: input.sourceDate } : {}),
+        ...(input.staleAfterDays ? { staleAfterDays: input.staleAfterDays } : {}),
         productId: input.productId || undefined,
         categoryId: input.categoryId || undefined,
         tags: input.tags || [],
@@ -2272,6 +2599,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       addResource,
       updateResource,
       deleteResource,
+      dismissConflict,
+      resetDismissedConflicts,
+      resolveConflictKeepNew,
+      markEntryVerified,
+      markResourceVerified,
+      markCanvasNodeVerified,
+      dropResearchClippingToCanvas,
       uploadAsset,
       updateAsset,
       deleteAsset,
@@ -2342,6 +2676,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       addResource,
       updateResource,
       deleteResource,
+      dismissConflict,
+      resetDismissedConflicts,
+      resolveConflictKeepNew,
+      markEntryVerified,
+      markResourceVerified,
+      markCanvasNodeVerified,
+      dropResearchClippingToCanvas,
       uploadAsset,
       updateAsset,
       deleteAsset,

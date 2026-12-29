@@ -6,6 +6,7 @@ import {
   LayoutGrid,
   Link2,
   Pencil,
+  Sparkles,
   StickyNote,
   Users,
   X,
@@ -13,8 +14,10 @@ import {
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { ProductTab } from '../../types/workspace';
 import { CategoriesSection } from '../product/CategoriesSection';
+import { ConflictAlertsBar } from '../product/ConflictAlertsBar';
 import { ProductFinancials } from '../product/ProductFinancials';
 import { ProductOverview } from '../product/ProductOverview';
+import { ResearchAssistantModal } from '../product/ResearchAssistantModal';
 import { VisualCanvas } from '../product/VisualCanvas';
 import { ContactsView } from './ContactsView';
 import { LibraryView } from './LibraryView';
@@ -41,6 +44,7 @@ export const ProductWorkspaceView: React.FC<{
 }> = () => {
   const { data, route, openProduct, navigate } = useWorkspace();
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   useEffect(() => {
     if (!editModalOpen) return;
@@ -138,7 +142,20 @@ export const ProductWorkspaceView: React.FC<{
             )}
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setAssistantOpen(true)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl font-semibold text-xs cursor-pointer shrink-0"
+          style={{ backgroundColor: '#C89B3C', color: '#0F1D36' }}
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Clip Research</span>
+        </button>
       </div>
+
+      {/* Conflict & Stale Assumption Alerts */}
+      <ConflictAlertsBar productId={product.id} />
 
       {/* Quick Tab Navigation when viewing a Product Tool */}
       {activeSection !== 'categories' && (
@@ -301,6 +318,12 @@ export const ProductWorkspaceView: React.FC<{
           </div>
         </div>
       )}
+      <ResearchAssistantModal
+        open={assistantOpen}
+        product={product}
+        onClose={() => setAssistantOpen(false)}
+        onDropped={() => openProduct(product.id, 'canvas')}
+      />
     </div>
   );
 };

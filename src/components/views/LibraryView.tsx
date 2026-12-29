@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
   BookOpen,
+  CheckCircle2,
+  Clock,
   Download,
   ExternalLink,
   FileDown,
@@ -15,10 +17,12 @@ import {
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { MediaAsset, ResearchEntry } from '../../types/workspace';
 import { formatBytes, formatRelativeTime } from '../../utils/format';
+import { evaluateStaleness } from '../../utils/researchIntel';
 import { AssetPreview } from '../common/AssetPreview';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { FormattedNoteContent, toggleChecklistLine } from '../common/FormattedNoteContent';
 import { NotesPdfExportModal } from '../common/NotesPdfExportModal';
+import { ConflictAlertsBar } from '../product/ConflictAlertsBar';
 import { DiffCompareModal } from '../product/DiffCompareModal';
 import { ResearchBoxEditor } from '../product/ResearchBoxEditor';
 
@@ -33,7 +37,16 @@ function isUnsafeInlineMime(mimeType?: string): boolean {
 }
 
 export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProductId }) => {
-  const { data, route, openProduct, updateEntry, deleteEntry, getAssetBlobUrl, notify } = useWorkspace();
+  const {
+    data,
+    route,
+    openProduct,
+    updateEntry,
+    deleteEntry,
+    markEntryVerified,
+    getAssetBlobUrl,
+    notify,
+  } = useWorkspace();
   const [search, setSearch] = useState('');
   const [productFilter, setProductFilter] = useState<string>(scopedProductId || 'all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
@@ -277,6 +290,8 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
         </select>
       </div>
 
+      {scopedProductId && <ConflictAlertsBar productId={scopedProductId} compact />}
+
       {editorOpen && !editingEntry && (
         <ResearchBoxEditor
           open
@@ -325,6 +340,7 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
             const attachedAssets = data.assets.filter((a) => e.linkedAssetIds.includes(a.id));
             const imageAssets = attachedAssets.filter((a) => a.kind === 'image');
             const fileAssets = attachedAssets.filter((a) => a.kind !== 'image');
+            const staleness = evaluateStaleness(e, data.settings.staleDefaults);
 
             return (
               <div
@@ -335,6 +351,7 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
                   backgroundColor: 'var(--gd-card)',
                   borderColor: checkedForPair || isHighlighted ? 'var(--gd-gold)' : 'var(--gd-border)',
                   boxShadow: isHighlighted ? '0 0 0 2px var(--gd-gold-soft)' : undefined,
+                  opacity: e.archivedByConflict ? 0.68 : 1,
                 }}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -346,6 +363,25 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
                       >
                         {e.entryType === 'box' ? 'Research' : e.entryType}
                       </span>
+                      {e.archivedByConflict && (
+                        <span
+                          className="px-2 py-0.5 rounded-md font-medium"
+                          style={{ backgroundColor: 'rgba(100,116,139,0.18)', color: 'var(--gd-muted)' }}
+                          title={e.archivedReason || 'Archived after conflict resolution'}
+                        >
+                          Superseded
+                        </span>
+                      )}
+                      {!e.archivedByConflict && staleness.isStale && (
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium"
+                          style={{ backgroundColor: 'rgba(217,119,6,0.14)', color: '#D97706' }}
+                          title={staleness.label}
+                        >
+                          <Clock className="w-3 h-3" />
+                          Stale · {staleness.ageDays}d
+                        </span>
+                      )}
                       {prod && <span style={{ color: 'var(--gd-muted)' }}>{prod.name}</span>}
                       {cat && <span style={{ color: 'var(--gd-muted)' }}>/ {cat.name}</span>}
                       <span style={{ color: 'var(--gd-muted)' }}>· {formatRelativeTime(e.updatedAt)}</span>
@@ -354,6 +390,18 @@ export const LibraryView: React.FC<{ scopedProductId?: string }> = ({ scopedProd
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
+                    {!e.archivedByConflict && staleness.isStale && (
+                      <button
+                        type="button"
+                        onClick={() => markEntryVerified(e.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[38px] rounded-lg border font-medium cursor-pointer"
+                        style={{ borderColor: 'rgba(21,128,61,0.4)', color: 'var(--gd-success)' }}
+                        title="Mark this note as freshly re-verified"
+                      >
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>Verify</span>
+                      </button>
+                    )}
                     <label
                       data-tour={idx === 0 ? 'lib-compare-check' : undefined}
                       className="flex items-center gap-1.5 px-2.5 py-1.5 min-h-[38px] rounded-lg border cursor-pointer"

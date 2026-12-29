@@ -218,6 +218,28 @@ export function normalizeWorkspaceData(raw: unknown): WorkspaceData {
         : defaults.settings.defaultCurrency,
     sidebarCollapsed: Boolean(rawSettings.sidebarCollapsed),
     demoBannerDismissed: Boolean(rawSettings.demoBannerDismissed),
+    ...(isRecord(rawSettings.staleDefaults)
+      ? {
+          staleDefaults: {
+            quoteDays:
+              typeof rawSettings.staleDefaults.quoteDays === 'number' && rawSettings.staleDefaults.quoteDays > 0
+                ? rawSettings.staleDefaults.quoteDays
+                : 14,
+            freightDays:
+              typeof rawSettings.staleDefaults.freightDays === 'number' && rawSettings.staleDefaults.freightDays > 0
+                ? rawSettings.staleDefaults.freightDays
+                : 30,
+            policyDays:
+              typeof rawSettings.staleDefaults.policyDays === 'number' && rawSettings.staleDefaults.policyDays > 0
+                ? rawSettings.staleDefaults.policyDays
+                : 180,
+            generalDays:
+              typeof rawSettings.staleDefaults.generalDays === 'number' && rawSettings.staleDefaults.generalDays > 0
+                ? rawSettings.staleDefaults.generalDays
+                : 90,
+          },
+        }
+      : {}),
   };
 
   const rawResume = isRecord(raw.resumeState) ? raw.resumeState : {};
@@ -234,6 +256,7 @@ export function normalizeWorkspaceData(raw: unknown): WorkspaceData {
       typeof raw.schemaVersion === 'number' && Number.isFinite(raw.schemaVersion) ? raw.schemaVersion : 1,
     updatedAt: typeof raw.updatedAt === 'string' && raw.updatedAt ? raw.updatedAt : nowIso(),
     deletedIds,
+    dismissedConflictKeys: asStringArray(raw.dismissedConflictKeys),
     products,
     stages: asArray(raw.stages),
     categories: asArray(raw.categories),
