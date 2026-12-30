@@ -445,10 +445,6 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
       margin-bottom: 14px;
       background: #ffffff;
     }
-    .note-card + .note-card {
-      page-break-before: always;
-      break-before: page;
-    }
     .note-cat-badge {
       display: inline-block;
       font-size: 10px;
