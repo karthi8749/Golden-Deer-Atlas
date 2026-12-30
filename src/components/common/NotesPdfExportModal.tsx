@@ -367,7 +367,7 @@ export const NotesPdfExportModal: React.FC<NotesPdfExportModalProps> = ({
           >
             <FileDown className="w-4 h-4" />
             <span>
-              {exporting ? 'Preparing...' : `Download PDF (${selectedOrderedEntries.length})`}
+              {exporting ? 'Preparing...' : 'Download PDF'}
             </span>
           </button>
         </div>

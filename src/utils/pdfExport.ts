@@ -598,24 +598,29 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
       padding: 2px 8px;
     }
     .screenshots-grid {
-      margin-top: 10px;
+      margin-top: 12px;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
     }
     .screenshot-item {
       margin: 0;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
+      height: 185px;
+      border: 1.5px solid #d6c7a1;
+      border-radius: 10px;
+      padding: 6px;
       overflow: hidden;
-      background: #f8fafc;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       break-inside: avoid;
       page-break-inside: avoid;
     }
     .screenshot-item img {
       display: block;
       width: 100%;
-      max-height: 260px;
+      height: 100%;
       object-fit: contain;
       background: #ffffff;
     }
