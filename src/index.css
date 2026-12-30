@@ -123,6 +123,35 @@ body {
   margin: 0.25rem 0;
 }
 
+.gd-rich-editor table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.65rem 0;
+  font-size: 0.85rem;
+  border: 1px solid var(--gd-border);
+  border-radius: 0.5rem;
+}
+
+.gd-rich-editor th,
+.gd-rich-editor td {
+  border: 1px solid var(--gd-border);
+  padding: 0.45rem 0.65rem;
+  text-align: left;
+  vertical-align: top;
+  min-width: 72px;
+}
+
+.gd-rich-editor th {
+  background-color: var(--gd-subtle);
+  font-weight: 600;
+  color: var(--gd-text);
+}
+
+.gd-rich-editor td:focus,
+.gd-rich-editor th:focus {
+  background-color: var(--gd-gold-soft);
+}
+
 /* Brand-matched native text selection & form affordances */
 ::selection {
   background-color: color-mix(in srgb, var(--gd-gold) 32%, transparent);

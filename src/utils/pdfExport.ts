@@ -30,6 +30,35 @@ function renderInlineMarkdown(text: string): string {
   return out;
 }
 
+function isPrintTableSeparator(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.includes('-')) return false;
+  const stripped = trimmed.replace(/^\|/, '').replace(/\|$/, '');
+  const parts = stripped.split('|').map((p) => p.trim());
+  return parts.length >= 2 && parts.every((p) => /^:?-{2,}:?$/.test(p));
+}
+
+function parsePrintTableCells(line: string): string[] {
+  const trimmed = line.trim();
+  const stripped = trimmed.replace(/^\|/, '').replace(/(?<!\\)\|$/, '');
+  const cells: string[] = [];
+  let cur = '';
+  for (let i = 0; i < stripped.length; i++) {
+    const ch = stripped[i];
+    if (ch === '\\' && stripped[i + 1] === '|') {
+      cur += '|';
+      i++;
+    } else if (ch === '|') {
+      cells.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
 function renderMarkdownToPrintHtml(content: string): string {
   if (!content.trim()) return '';
   const lines = content.split(/\r?\n/);
@@ -48,7 +77,41 @@ function renderMarkdownToPrintHtml(content: string): string {
     }
   };
 
-  for (const rawLine of lines) {
+  let i = 0;
+  while (i < lines.length) {
+    const rawLine = lines[i];
+
+    // GFM Markdown Table block
+    if (
+      rawLine.includes('|') &&
+      i + 1 < lines.length &&
+      isPrintTableSeparator(lines[i + 1])
+    ) {
+      closeLists();
+      const head = parsePrintTableCells(rawLine);
+      const bodyRows: string[][] = [];
+      i += 2;
+      while (i < lines.length && lines[i].trim() !== '' && lines[i].includes('|')) {
+        bodyRows.push(parsePrintTableCells(lines[i]));
+        i++;
+      }
+      const colCount = Math.max(head.length, ...bodyRows.map((r) => r.length), 1);
+      const padRow = (r: string[]) => {
+        const out = [...r];
+        while (out.length < colCount) out.push('');
+        return out.slice(0, colCount);
+      };
+      const thead = `<thead><tr>${padRow(head)
+        .map((c) => `<th>${renderInlineMarkdown(c)}</th>`)
+        .join('')}</tr></thead>`;
+      const tbody = `<tbody>${bodyRows
+        .map((r) => `<tr>${padRow(r).map((c) => `<td>${renderInlineMarkdown(c)}</td>`).join('')}</tr>`)
+        .join('')}</tbody>`;
+      parts.push(`<table class="md-table">${thead}${tbody}</table>`);
+      continue;
+    }
+
+    i++;
     const trimmed = rawLine.trim();
     if (!trimmed) {
       closeLists();
@@ -461,6 +524,27 @@ export async function printResearchNotesAsPdf(options: PdfExportOptions): Promis
       padding: 1px 4px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 11.5px;
+    }
+    .note-body .md-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 10px;
+      font-size: 12px;
+      border: 1px solid #cbd5e1;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .note-body .md-table th,
+    .note-body .md-table td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 9px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .note-body .md-table th {
+      background: #fef9ec;
+      color: #0F1D36;
+      font-weight: 700;
     }
     .checklist-item {
       display: flex;

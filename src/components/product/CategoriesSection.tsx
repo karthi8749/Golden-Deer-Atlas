@@ -420,11 +420,11 @@ export const CategoriesSection: React.FC<{
                 <div className="text-sm font-semibold">No notes yet</div>
               </div>
             ) : catEntries.length > 0 ? (
-              <div className={`grid grid-cols-1 gap-4 ${catEntries.length > 1 ? 'lg:grid-cols-2' : ''}`}>
+              <div className="grid grid-cols-1 gap-4">
                 {catEntries.map((entry, idx) => {
                   if (boxEditorOpen && editingEntry?.id === entry.id) {
                     return (
-                      <div key={entry.id} className={catEntries.length > 1 ? 'lg:col-span-2' : ''}>
+                      <div key={entry.id}>
                         <ResearchBoxEditor
                           open
                           inline
